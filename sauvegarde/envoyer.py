@@ -3,8 +3,8 @@ import smtplib
 from datetime import datetime
 from email.message import EmailMessage
 
-user = os.environ["MAIL_USER"]
-mot_de_passe = os.environ["MAIL_APP_PASSWORD"]
+user = os.environ["suiviclauderomain@gmail.com"]
+mot_de_passe = os.environ["liqlamhayclztmah"]
 aujourdhui = datetime.now()
 
 msg = EmailMessage()
