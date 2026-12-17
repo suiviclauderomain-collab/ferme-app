@@ -1,30 +1,41 @@
-name: Sauvegarde hebdomadaire
-on:
-  schedule:
-    - cron: '0 5 * * 0'
-  workflow_dispatch:
-jobs:
-  sauvegarde:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: pip install requests openpyxl
-      - name: Exporter les donnees
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
-        run: python sauvegarde/export.py
-      - name: Envoyer par e-mail
-        env:
-          MAIL_USER: ${{ secrets.MAIL_USER }}
-          MAIL_APP_PASSWORD: ${{ secrets.MAIL_APP_PASSWORD }}
-        run: python sauvegarde/envoyer.py
-      - name: Garder une copie 30 jours sur GitHub
-        uses: actions/upload-artifact@v4
-        with:
-          name: sauvegarde-ferme
-          path: sauvegarde-ferme.xlsx
-          retention-days: 30
+import os
+import smtplib
+from datetime import datetime
+from email.message import EmailMessage
+
+user = os.environ.get("MAIL_USER", "").strip()
+mot_de_passe = os.environ.get("MAIL_APP_PASSWORD", "").replace(" ", "").strip()
+print("Adresse Gmail : longueur", len(user), "- contient un arobase :", "@" in user)
+print("Mot de passe d'application : longueur", len(mot_de_passe), "(16 attendus)")
+if "@" not in user or len(mot_de_passe) != 16:
+    raise SystemExit("Adresse Gmail ou mot de passe d'application absent ou incorrect : voir les deux lignes ci-dessus.")
+aujourdhui = datetime.now()
+
+msg = EmailMessage()
+msg["Subject"] = f"Sauvegarde ferme du {aujourdhui:%d/%m/%Y}"
+msg["From"] = user
+msg["To"] = user
+msg.set_content("Export hebdomadaire de toutes les données de l'application, en pièce jointe (Excel).")
+
+with open("sauvegarde-ferme.xlsx", "rb") as f:
+    msg.add_attachment(
+        f.read(),
+        maintype="application",
+        subtype="vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        filename=f"sauvegarde-ferme-{aujourdhui:%Y-%m-%d}.xlsx",
+    )
+
+def envoyer(serveur):
+    serveur.login(user, mot_de_passe)
+    serveur.send_message(msg)
+
+try:
+    with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=60) as serveur:
+        envoyer(serveur)
+except Exception as erreur:
+    print("Port 465 refusé (", erreur, "), nouvel essai sur le port 587")
+    with smtplib.SMTP("smtp.gmail.com", 587, timeout=60) as serveur:
+        serveur.starttls()
+        envoyer(serveur)
+
+print("e-mail envoyé")
