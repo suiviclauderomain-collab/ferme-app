@@ -1,0 +1,30 @@
+name: Sauvegarde hebdomadaire
+on:
+  schedule:
+    - cron: '0 5 * * 0'
+  workflow_dispatch:
+jobs:
+  sauvegarde:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests openpyxl
+      - name: Exporter les donnees
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python sauvegarde/export.py
+      - name: Envoyer par e-mail
+        env:
+          MAIL_USER: ${{ secrets.MAIL_USER }}
+          MAIL_APP_PASSWORD: ${{ secrets.MAIL_APP_PASSWORD }}
+        run: python sauvegarde/envoyer.py
+      - name: Garder une copie 30 jours sur GitHub
+        uses: actions/upload-artifact@v4
+        with:
+          name: sauvegarde-ferme
+          path: sauvegarde-ferme.xlsx
+          retention-days: 30
