@@ -3,8 +3,8 @@ import smtplib
 from datetime import datetime
 from email.message import EmailMessage
 
-user = os.environ.get(suiviclauderomain@gmail.com, "").strip()
-mot_de_passe = os.environ.get(liqlamhayclztmah, "").replace(" ", "").strip()
+user = os.environ.get("MAIL_USER", "").strip()
+mot_de_passe = os.environ.get("MAIL_APP_PASSWORD", "").replace(" ", "").strip()
 print("Adresse Gmail : longueur", len(user), "- contient un arobase :", "@" in user)
 print("Mot de passe d'application : longueur", len(mot_de_passe), "(16 attendus)")
 if "@" not in user or len(mot_de_passe) != 16:
