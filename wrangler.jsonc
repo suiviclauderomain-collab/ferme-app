@@ -1,5 +1,5 @@
 {
-  "name": "ferme-appv2",
+  "name": "ferme-app",
   "compatibility_date": "2025-09-01",
   "assets": {
     "directory": "./dist",
