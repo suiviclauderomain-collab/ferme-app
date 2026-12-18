@@ -1,0 +1,42 @@
+const nombre = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 });
+
+export function ha(valeur) {
+  return nombre.format(Number(valeur) || 0) + '\u00a0ha';
+}
+
+export function parcelles(n) {
+  return `${n} parcelle${n > 1 ? 's' : ''}`;
+}
+
+export function comparer(a, b) {
+  return String(a ?? '').localeCompare(String(b ?? ''), 'fr', { sensitivity: 'base', numeric: true });
+}
+
+export function lireNombre(texte) {
+  const n = Number(String(texte ?? '').replace(/\s/g, '').replace(',', '.'));
+  return Number.isFinite(n) ? n : NaN;
+}
+
+export function dateDuJour() {
+  const t = new Date().toLocaleDateString('fr-FR', {
+    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+  });
+  return t;
+}
+
+export function telechargerCsv(nomFichier, lignes) {
+  const echapper = (v) => {
+    const s = v == null ? '' : String(v);
+    return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  };
+  // Separateur ";" et BOM : Excel en francais ouvre ainsi le fichier correctement.
+  const texte = '\ufeff' + lignes.map((l) => l.map(echapper).join(';')).join('\r\n');
+  const url = URL.createObjectURL(new Blob([texte], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nomFichier;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

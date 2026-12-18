@@ -1,0 +1,113 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useData } from '../data';
+import { dateDuJour, ha, parcelles as nbParcelles } from '../format';
+import Icone from '../components/Icones';
+import MenuUtilisateur from '../components/MenuUtilisateur';
+
+export default function Accueil() {
+  const { parcelles, recolte, setRecolte, annees, erreur } = useData();
+  const [menu, setMenu] = useState(false);
+  const duneAnnee = parcelles.filter((p) => p.recolte === recolte);
+  const surface = duneAnnee.reduce((s, p) => s + Number(p.surface_ha || 0), 0);
+
+  return (
+    <>
+      <header className="entete">
+        <div className="ligne-entete">
+          <h1>Bonjour</h1>
+          <MenuUtilisateur />
+        </div>
+        <div className="ligne-entete">
+          <p className="date">{dateDuJour()}</p>
+          <button className="chip-annee" onClick={() => setMenu(true)} aria-haspopup="listbox" aria-expanded={menu}>
+            <Icone nom="assolement" taille={18} />
+            Récolte {recolte}
+            <Icone nom="chevron" taille={16} />
+          </button>
+        </div>
+      </header>
+
+      {menu && (
+        <>
+          <button className="voile" aria-label="Fermer" onClick={() => setMenu(false)} />
+          <div className="menu-flottant annee" role="listbox" aria-label="Année de récolte">
+            <span className="menu-titre">Année de récolte</span>
+            {annees.map((a) => (
+              <button
+                key={a}
+                role="option"
+                aria-selected={a === recolte}
+                className={'menu-ligne' + (a === recolte ? ' choisi' : '')}
+                onClick={() => {
+                  setRecolte(a);
+                  setMenu(false);
+                }}
+              >
+                Récolte {a}
+                {a === recolte && <Icone nom="coche" taille={20} epaisseur={2.6} />}
+              </button>
+            ))}
+            <span className="menu-titre note">L’année choisie sera reprise par défaut à la prochaine ouverture.</span>
+          </div>
+        </>
+      )}
+
+      {erreur && (
+        <p className="erreur bandeau">
+          Les données ne se chargent pas : {erreur}. Vérifiez votre connexion, ou envoyez ce message à Romain.
+        </p>
+      )}
+
+      <div className="grille-tuiles">
+        <Link to="/saisie" className="tuile grande verte">
+          <span className="tuile-icone">
+            <Icone nom="plante" taille={26} />
+          </span>
+          <span className="tuile-titre">Enregistrement des interventions</span>
+          <span className="tuile-sous">Semis, moisson, sol, engrais…</span>
+        </Link>
+        <Link to="/pannes" className="tuile grande">
+          <span className="tuile-icone rouge">
+            <Icone nom="pannes" taille={26} />
+          </span>
+          <span className="tuile-titre">Pannes &amp; observations</span>
+          <span className="tuile-sous">Bientôt disponible</span>
+        </Link>
+      </div>
+
+      <div className="grille-tuiles">
+        <Link to="/besoins" className="tuile petite">
+          <span className="tuile-icone vert-clair">
+            <Icone nom="panier" />
+          </span>
+          <span className="tuile-texte">
+            <span className="tuile-titre petit">Besoins</span>
+            <span className="tuile-sous">Bientôt disponible</span>
+          </span>
+        </Link>
+        <Link to="/entretien" className="tuile petite">
+          <span className="tuile-icone bleu">
+            <Icone nom="cle" />
+          </span>
+          <span className="tuile-texte">
+            <span className="tuile-titre petit">Entretien</span>
+            <span className="tuile-sous">Bientôt disponible</span>
+          </span>
+        </Link>
+      </div>
+
+      <Link to="/assolement" className="tuile ligne">
+        <span className="tuile-icone bleu">
+          <Icone nom="assolement" />
+        </span>
+        <span className="tuile-texte">
+          <span className="tuile-titre petit">Assolement {recolte}</span>
+          <span className="tuile-sous">
+            {duneAnnee.length > 0 ? `${nbParcelles(duneAnnee.length)} · ${ha(surface)}` : 'Aucune parcelle pour cette récolte'}
+          </span>
+        </span>
+      </Link>
+    </>
+  );
+}
