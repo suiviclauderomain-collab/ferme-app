@@ -21,6 +21,7 @@ jobs:
         env:
           MAIL_USER: ${{ secrets.MAIL_USER }}
           MAIL_APP_PASSWORD: ${{ secrets.MAIL_APP_PASSWORD }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
         run: python sauvegarde/envoyer.py
       - name: Garder une copie 30 jours sur GitHub
         uses: actions/upload-artifact@v4
