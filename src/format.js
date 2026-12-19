@@ -40,3 +40,12 @@ export function telechargerCsv(nomFichier, lignes) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+export function ilYa(iso) {
+  const jours = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+  if (Number.isNaN(jours) || jours <= 0) return "aujourd'hui";
+  if (jours === 1) return 'hier';
+  if (jours < 14) return `il y a ${jours} jours`;
+  if (jours < 60) return `il y a ${Math.round(jours / 7)} semaines`;
+  return `il y a ${Math.round(jours / 30)} mois`;
+}

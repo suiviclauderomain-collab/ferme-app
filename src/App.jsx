@@ -9,6 +9,8 @@ import SaisieVillages from './pages/SaisieVillages';
 import SaisieCultures from './pages/SaisieCultures';
 import SaisieParcelles from './pages/SaisieParcelles';
 import SaisieParcelle from './pages/SaisieParcelle';
+import Pannes from './pages/Pannes';
+import PanneNouvelle from './pages/PanneNouvelle';
 import BarreNavigation from './components/BarreNavigation';
 
 function Racine() {
@@ -23,6 +25,8 @@ function Racine() {
             <Routes>
               <Route path="/" element={<Accueil />} />
               <Route path="/assolement" element={<Assolement />} />
+              <Route path="/pannes" element={<Pannes />} />
+              <Route path="/pannes/nouveau" element={<PanneNouvelle />} />
               <Route path="/saisie" element={<SaisieVillages />} />
               <Route path="/saisie/parcelle/:id" element={<SaisieParcelle />} />
               <Route path="/saisie/:village" element={<SaisieCultures />} />

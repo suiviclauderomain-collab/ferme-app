@@ -1,0 +1,156 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { supabase } from '../supabase';
+import { useData } from '../data';
+import { ilYa } from '../format';
+import Icone from '../components/Icones';
+
+export const NIVEAUX = {
+  urgent: { badge: 'URGENT', libelle: 'Urgent' },
+  hiver: { badge: 'ENTRETIEN HIVER', libelle: 'Entretien hiver' },
+};
+
+export default function Pannes() {
+  const { pannes, rechargerPannes } = useData();
+  const [filtre, setFiltre] = useState('tout');
+  const [ouvert, setOuvert] = useState(null);
+  const [derniere, setDerniere] = useState(null); // { id, titre }
+  const [erreur, setErreur] = useState('');
+  const minuteur = useRef(null);
+
+  useEffect(() => () => clearTimeout(minuteur.current), []);
+
+  const nU = pannes.filter((x) => x.niveau === 'urgent').length;
+  const nH = pannes.filter((x) => x.niveau === 'hiver').length;
+  const liste = pannes
+    .filter((x) => filtre === 'tout' || x.niveau === filtre)
+    .sort((a, b) => (a.niveau === b.niveau ? 0 : a.niveau === 'urgent' ? -1 : 1));
+
+  async function marquer(id, realise) {
+    setErreur('');
+    const { data, error } = await supabase.from('pannes').update({ realise }).eq('id', id).select('id');
+    if (error) return setErreur(error.message);
+    if (!data || data.length === 0) return setErreur('Modification refusée : vos droits ne le permettent pas.');
+    await rechargerPannes();
+    return true;
+  }
+
+  async function realise(x) {
+    setOuvert(null);
+    if (await marquer(x.id, true)) {
+      setDerniere(x.id);
+      clearTimeout(minuteur.current);
+      minuteur.current = setTimeout(() => setDerniere(null), 6000);
+    }
+  }
+
+  async function annuler() {
+    const id = derniere;
+    setDerniere(null);
+    clearTimeout(minuteur.current);
+    await marquer(id, false);
+  }
+
+  const filtres = [
+    ['tout', `Tout ${pannes.length}`],
+    ['urgent', `Urgent ${nU}`],
+    ['hiver', `Entretien hiver ${nH}`],
+  ];
+
+  return (
+    <>
+      <header className="entete">
+        <h1>Pannes &amp; observations</h1>
+        <p className="aide">Touchez une fiche pour la marquer comme réalisée.</p>
+      </header>
+
+      <div className="puces" role="group" aria-label="Filtrer">
+        {filtres.map(([cle, libelle]) => (
+          <button
+            key={cle}
+            className={'puce' + (filtre === cle ? ' choisie' : '')}
+            aria-pressed={filtre === cle}
+            onClick={() => {
+              setFiltre(cle);
+              setOuvert(null);
+            }}
+          >
+            {libelle}
+          </button>
+        ))}
+      </div>
+
+      {erreur && (
+        <p className="erreur bandeau" role="alert">
+          {erreur}
+        </p>
+      )}
+
+      <div className="liste-lignes">
+        {liste.map((x) => {
+          const ouverte = ouvert === x.id;
+          const urgent = x.niveau === 'urgent';
+          return (
+            <div key={x.id} className={'fiche-panne' + (ouverte ? ' ouverte' : '')}>
+              <button className="fiche-tete" aria-expanded={ouverte} onClick={() => setOuvert(ouverte ? null : x.id)}>
+                <span className="fiche-texte">
+                  <span className="fiche-haut">
+                    <span className={'badge-niveau ' + (urgent ? 'urgent' : 'hiver')}>{NIVEAUX[x.niveau]?.badge}</span>
+                    <span className="fiche-genre">
+                      {x.genre === 'panne' ? 'Panne' : 'Observation'}
+                      {x.lieu ? ` · ${x.lieu}` : ''}
+                    </span>
+                  </span>
+                  <span className="fiche-titre">{x.titre}</span>
+                  <span className="fiche-meta">
+                    {x.profiles?.nom ? `${x.profiles.nom} · ` : ''}
+                    {ilYa(x.cree_le)}
+                  </span>
+                </span>
+                <span className={'fiche-fleche' + (ouverte ? ' haut' : '')}>
+                  <Icone nom="chevron" />
+                </span>
+              </button>
+              {ouverte && (
+                <div className="fiche-corps">
+                  {x.details && <p className="fiche-details">{x.details}</p>}
+                  <span className="aide">Une fois réparé ou traité, la fiche disparaît de cette liste.</span>
+                  <div className="boutons">
+                    <button className="bouton principal grand" onClick={() => realise(x)}>
+                      <Icone nom="coche" taille={20} epaisseur={2.4} />
+                      Réalisé
+                    </button>
+                    <button className="bouton grand" onClick={() => setOuvert(null)}>
+                      Fermer
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+        {liste.length === 0 && (
+          <div className="vide-ok">
+            <span className="vide-ok-icone">
+              <Icone nom="coche" taille={28} epaisseur={2.4} />
+            </span>
+            <strong>Rien à traiter ici</strong>
+            <span className="aide">Toutes les fiches de cette liste sont réalisées.</span>
+          </div>
+        )}
+      </div>
+
+      <Link to="/pannes/nouveau" className="bouton principal fab" aria-label="Ajouter une panne ou une observation">
+        <Icone nom="plus" taille={22} epaisseur={2.4} />
+        Signaler
+      </Link>
+
+      {derniere && (
+        <div className="toast avec-action" role="status">
+          <span>Marqué comme réalisé</span>
+          <button onClick={annuler}>Annuler</button>
+        </div>
+      )}
+    </>
+  );
+}

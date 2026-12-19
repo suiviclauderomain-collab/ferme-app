@@ -6,7 +6,8 @@ import Icone from '../components/Icones';
 import MenuUtilisateur from '../components/MenuUtilisateur';
 
 export default function Accueil() {
-  const { parcelles, recolte, setRecolte, annees, erreur } = useData();
+  const { parcelles, recolte, setRecolte, annees, erreur, pannes } = useData();
+  const urgentes = pannes.filter((x) => x.niveau === 'urgent');
   const [menu, setMenu] = useState(false);
   const duneAnnee = parcelles.filter((p) => p.recolte === recolte);
   const surface = duneAnnee.reduce((s, p) => s + Number(p.surface_ha || 0), 0);
@@ -59,6 +60,26 @@ export default function Accueil() {
         </p>
       )}
 
+      {urgentes.length > 0 && (
+        <section className="urgences" aria-label="À traiter en urgence">
+          <h2>
+            <Icone nom="pannes" taille={20} />À traiter en urgence
+            <span className="urgences-nb">{urgentes.length}</span>
+          </h2>
+          {urgentes.slice(0, 3).map((x) => (
+            <Link key={x.id} to="/pannes" className="urgence-ligne">
+              <span className="urgence-titre">{x.titre}</span>
+              <span className="urgence-lieu">{x.lieu || (x.genre === 'panne' ? 'Panne' : 'Observation')}</span>
+            </Link>
+          ))}
+          {urgentes.length > 3 && (
+            <Link to="/pannes" className="urgences-suite">
+              Voir les {urgentes.length - 3} autres
+            </Link>
+          )}
+        </section>
+      )}
+
       <div className="grille-tuiles">
         <Link to="/saisie" className="tuile grande verte">
           <span className="tuile-icone">
@@ -72,7 +93,9 @@ export default function Accueil() {
             <Icone nom="pannes" taille={26} />
           </span>
           <span className="tuile-titre">Pannes &amp; observations</span>
-          <span className="tuile-sous">Bientôt disponible</span>
+          <span className="tuile-sous">
+            {pannes.length === 0 ? 'Rien à traiter' : `${pannes.length} à traiter`}
+          </span>
         </Link>
       </div>
 

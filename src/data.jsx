@@ -10,6 +10,7 @@ export function DataProvider({ children }) {
   const [parcelles, setParcelles] = useState([]);
   const [chargement, setChargement] = useState(true);
   const [interventions, setInterventions] = useState([]);
+  const [pannes, setPannes] = useState([]);
   const [erreur, setErreur] = useState('');
   const [recolte, setRecolteEtat] = useState(() => {
     try {
@@ -52,6 +53,20 @@ export function DataProvider({ children }) {
     else setInterventions(data ?? []);
   }, [recolte]);
 
+  const rechargerPannes = useCallback(async () => {
+    const { data, error } = await supabase
+      .from('pannes')
+      .select('id, genre, niveau, titre, lieu, details, cree_le, profiles(nom)')
+      .eq('realise', false)
+      .order('cree_le', { ascending: false });
+    if (error) setErreur(error.message);
+    else setPannes(data ?? []);
+  }, []);
+
+  useEffect(() => {
+    if (session) rechargerPannes();
+  }, [session, rechargerPannes]);
+
   useEffect(() => {
     if (session) recharger();
   }, [session, recharger]);
@@ -66,7 +81,7 @@ export function DataProvider({ children }) {
     return [...s].sort((a, b) => a - b);
   }, [parcelles, recolte]);
 
-  const valeur = { parcelles, chargement, erreur, recharger, recolte, setRecolte, annees, interventions, rechargerInterventions };
+  const valeur = { parcelles, chargement, erreur, recharger, recolte, setRecolte, annees, interventions, rechargerInterventions, pannes, rechargerPannes };
   return <DataContext.Provider value={valeur}>{children}</DataContext.Provider>;
 }
 
