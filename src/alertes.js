@@ -31,3 +31,38 @@ export function calculerAlertes({ controles, rappels }, auj = aujourdhui()) {
   });
   return liste;
 }
+
+// Situation d'une procédure d'entretien (intervalle en heures) pour une machine
+export function etatProcedure(machine, proc, dernier) {
+  if (!proc || proc.intervalle_h == null) return { etat: 'aucune' };
+  const intervalle = Number(proc.intervalle_h);
+  const connus = [dernier?.heures, proc.derniere_h].filter((v) => v != null).map(Number);
+  if (connus.length === 0) return { etat: 'inconnue', intervalle };
+  const base = Math.max(...connus);
+  const prochain = base + intervalle;
+  const reste = prochain - Number(machine.heures);
+  const seuil = Math.max(10, intervalle * 0.1); // on prévient pendant les derniers 10 % de l'intervalle
+  return { etat: reste < 0 ? 'retard' : reste <= seuil ? 'bientot' : 'ok', intervalle, base, prochain, reste, seuil };
+}
+
+const heuresFr = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
+export const formatHeures = (h) => `${heuresFr.format(h)} h`;
+
+export function calculerAlertesHeures({ machines, procedures, derniers }) {
+  const liste = [];
+  procedures.forEach((p) => {
+    const m = machines.find((x) => x.id === p.machine_id);
+    if (!m) return;
+    const dernier = derniers.find((d) => d.machine_id === p.machine_id && d.type === p.type);
+    const e = etatProcedure(m, p, dernier);
+    if (e.etat === 'retard' || e.etat === 'bientot') {
+      liste.push({
+        cle: `heures-${p.machine_id}-${p.type}`,
+        titre: `${p.type} · ${m.nom}`,
+        detail: e.etat === 'retard' ? `En retard de ${formatHeures(-e.reste)} (prévu à ${formatHeures(e.prochain)})` : `Dans ${formatHeures(e.reste)} (à ${formatHeures(e.prochain)})`,
+        vers: `/entretien/machine/${p.machine_id}`,
+      });
+    }
+  });
+  return liste;
+}

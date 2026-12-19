@@ -362,3 +362,28 @@ a.bouton { text-decoration: none; }
 .tache-ajout .bouton { flex: none; min-height: 52px; padding: 0 18px; }
 .case-a-cocher { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; color: #3e4a3e; }
 .case-a-cocher input { width: 22px; height: 22px; accent-color: var(--vert); }
+
+/* Sous-onglets et procédures */
+.sous-onglets { display: flex; background: #e9e4d3; border-radius: 14px; padding: 4px; gap: 4px; }
+.sous-onglet { flex: 1; text-align: center; padding: 11px 8px; border-radius: 11px; font-size: 15px; font-weight: 700; color: var(--discret); text-decoration: none; }
+.sous-onglet.actif { background: #fff; color: var(--vert-fonce); box-shadow: 0 1px 3px rgba(31, 42, 31, 0.15); }
+.proc-machine { display: flex; flex-direction: column; gap: 8px; }
+.proc-entete { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.proc-entete h2 { font-size: 20px; }
+.proc-ligne { width: 100%; text-align: left; background: #fff; border: 1px solid var(--bord); border-radius: 16px; padding: 12px 14px; display: flex; align-items: center; gap: 10px; min-height: 64px; color: var(--texte); }
+.proc-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.proc-texte strong { font-size: 16px; }
+.proc-texte span { font-size: 12.5px; color: var(--discret); }
+.proc-reste { font-size: 13px; font-weight: 700; color: var(--vert-fonce); white-space: nowrap; }
+.proc-ligne .badge-niveau { white-space: nowrap; flex: none; }
+
+.compteur-bouton { width: 100%; background: #fff; border: 1px solid var(--bord); border-radius: 16px; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; color: var(--texte); }
+.compteur-bouton small { display: block; font-size: 12.5px; color: var(--discret); }
+.compteur-bouton strong { font-family: var(--titre); font-size: 24px; }
+.compteur-action { font-size: 14px; font-weight: 700; color: var(--vert-fonce); text-decoration: underline; }
+.tache span.tache-proc { margin-top: 2px; font-size: 12.5px; font-weight: 600; color: var(--vert-fonce); }
+.tache span.tache-proc.bientot { color: #8a5a0b; }
+.tache span.tache-proc.retard { color: var(--rouge); }
+.icone-bouton.petit { width: 36px; height: 36px; border-radius: 10px; margin-left: 6px; }
+.hist-haut { align-items: center; }
+.hist-haut .hist-texte { flex: 1; }

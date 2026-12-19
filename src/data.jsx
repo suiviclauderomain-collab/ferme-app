@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { supabase } from './supabase';
 import { useAuth } from './auth';
-import { calculerAlertes } from './alertes';
+import { calculerAlertes, calculerAlertesHeures } from './alertes';
 
 const DataContext = createContext(null);
 const CLE_RECOLTE = 'ferme.recolte';
@@ -14,6 +14,7 @@ export function DataProvider({ children }) {
   const [pannes, setPannes] = useState([]);
   const [rappels, setRappels] = useState([]);
   const [controles, setControles] = useState([]);
+  const [compteurs, setCompteurs] = useState({ machines: [], procedures: [], derniers: [] });
   const [erreur, setErreur] = useState('');
   const [recolte, setRecolteEtat] = useState(() => {
     try {
@@ -68,10 +69,14 @@ export function DataProvider({ children }) {
 
   // Rappels d'entretien et contrôle du pulvérisateur : en cas d'erreur (script SQL pas encore lancé), on ignore sans bruit
   const rechargerEntretien = useCallback(async () => {
-    const [r, c] = await Promise.all([
+    const [r, c, mh, pr, de] = await Promise.all([
       supabase.from('rappels').select('id, machine_id, titre, echeance, machines(nom)').eq('fait', false).order('echeance'),
       supabase.from('machines').select('id, nom, genre, controle_echeance, controle_rdv').eq('genre', 'Pulvérisateur'),
+      supabase.from('machines').select('id, nom, genre, heures'),
+      supabase.from('modeles_entretien').select('machine_id, type, intervalle_h, derniere_h').not('intervalle_h', 'is', null),
+      supabase.from('derniers_entretiens').select('machine_id, type, date, heures'),
     ]);
+    setCompteurs({ machines: mh.data ?? [], procedures: pr.error ? [] : (pr.data ?? []), derniers: de.error ? [] : (de.data ?? []) });
     if (!r.error) setRappels(r.data ?? []);
     if (!c.error) setControles(c.data ?? []);
   }, []);
@@ -80,7 +85,10 @@ export function DataProvider({ children }) {
     if (session) rechargerEntretien();
   }, [session, rechargerEntretien]);
 
-  const alertesEntretien = useMemo(() => calculerAlertes({ controles, rappels }), [controles, rappels]);
+  const alertesEntretien = useMemo(
+    () => [...calculerAlertes({ controles, rappels }), ...calculerAlertesHeures(compteurs)],
+    [controles, rappels, compteurs],
+  );
 
   useEffect(() => {
     if (session) rechargerPannes();

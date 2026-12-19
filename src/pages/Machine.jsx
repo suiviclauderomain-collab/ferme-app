@@ -4,12 +4,26 @@ import { supabase } from '../supabase';
 import { lireNombre, messageBase, nombreFr } from '../format';
 import { aujourdhui, dateLongue } from '../interventions';
 import { dans, joursAvant, ajouterJours } from '../dates';
+import { etatProcedure, formatHeures } from '../alertes';
+import FeuilleCompteurs from '../components/FeuilleCompteurs';
 import { useData } from '../data';
 import { lireMachine, tachesParDefaut } from '../machines';
 import ControlePV from '../components/ControlePV';
 import FeuilleRappel from '../components/FeuilleRappel';
 import Icone from '../components/Icones';
 import FeuilleMachine from '../components/FeuilleMachine';
+
+function StatutProcedure({ e }) {
+  if (e.etat === 'aucune') return null;
+  if (e.etat === 'inconnue') return <span className="tache-proc">Tous les {formatHeures(e.intervalle)} · dernière fois à renseigner</span>;
+  const classe = e.etat === 'retard' ? ' retard' : e.etat === 'bientot' ? ' bientot' : '';
+  return (
+    <span className={'tache-proc' + classe}>
+      Tous les {formatHeures(e.intervalle)} · prochain à {formatHeures(e.prochain)}
+      {e.etat === 'retard' ? ` · en retard de ${formatHeures(-e.reste)}` : ` · dans ${formatHeures(e.reste)}`}
+    </span>
+  );
+}
 
 export default function Machine() {
   const { id } = useParams();
@@ -23,6 +37,9 @@ export default function Machine() {
   const [historique, setHistorique] = useState([]);
   const [stock, setStock] = useState([]);
   const [modeles, setModeles] = useState({});
+  const [procedures, setProcedures] = useState({});
+  const [derniers, setDerniers] = useState({});
+  const [compteur, setCompteur] = useState(false);
   const [erreur, setErreur] = useState('');
   const [feuilleMachine, setFeuilleMachine] = useState(false);
   const [saisie, setSaisie] = useState(null); // formulaire de validation
@@ -31,7 +48,7 @@ export default function Machine() {
   const [message, setMessage] = useState('');
 
   const charger = useCallback(async () => {
-    const [m, h, s, mo, ra] = await Promise.all([
+    const [m, h, s, mo0, ra, de] = await Promise.all([
       lireMachine(id),
       supabase
         .from('entretiens')
@@ -41,16 +58,21 @@ export default function Machine() {
         .order('heures', { ascending: false, nullsFirst: false })
         .limit(30),
       supabase.from('stock_atelier').select('id, nom, quantite, seuil, unite').order('nom'),
-      supabase.from('modeles_entretien').select('type, lignes').eq('machine_id', id),
+      supabase.from('modeles_entretien').select('type, lignes, intervalle_h, derniere_h').eq('machine_id', id),
       supabase.from('rappels').select('id, titre, echeance').eq('machine_id', id).eq('fait', false).order('echeance'),
+      supabase.from('derniers_entretiens').select('type, date, heures').eq('machine_id', id),
     ]);
-    const err = m.error || h.error || s.error || mo.error || ra.error;
+    // Si le script « 6 sexies » n'est pas lancé, on relit les pièces retenues sans les intervalles
+    const mo = mo0.error ? await supabase.from('modeles_entretien').select('type, lignes').eq('machine_id', id) : mo0;
+    const err = m.error || h.error || s.error || mo.error || ra.error || mo0.error;
     if (err) setErreur(messageBase(err));
     else setErreur('');
     setMachine(m.data ?? null);
     setHistorique(h.data ?? []);
     setStock(s.data ?? []);
     setModeles(Object.fromEntries((mo.data ?? []).map((x) => [x.type, x.lignes])));
+    setProcedures(Object.fromEntries((mo.data ?? []).map((x) => [x.type, x])));
+    setDerniers(Object.fromEntries((de.error ? [] : (de.data ?? [])).map((x) => [x.type, x])));
     setRappels(ra.data ?? []);
   }, [id]);
 
@@ -146,6 +168,24 @@ export default function Machine() {
     await charger();
   }
 
+  async function supprimerHistorique(h) {
+    const pieces = Array.isArray(h.consommation) && h.consommation.length > 0;
+    if (
+      !window.confirm(
+        `Supprimer « ${h.type} » du ${dateLongue(h.date)} de l’historique ?\n\n` +
+          (pieces ? 'Les pièces sorties du stock ne seront pas remises : corrigez le stock à la main si besoin.\n\n' : '') +
+          'Cette action est définitive.',
+      )
+    )
+      return;
+    const { data, error } = await supabase.from('entretiens').delete().eq('id', h.id).select('id');
+    if (error) return setErreur(messageBase(error));
+    if (!data || data.length === 0) return setErreur('Suppression refusée.');
+    await charger();
+    rechargerEntretien();
+    afficher('Ligne supprimée de l’historique');
+  }
+
   async function terminerRappel(r) {
     const { error } = await supabase.from('rappels').update({ fait: true }).eq('id', r.id);
     if (error) return setErreur(messageBase(error));
@@ -213,6 +253,16 @@ export default function Machine() {
         </p>
       )}
 
+      {!estPV && (
+        <button className="compteur-bouton" onClick={() => setCompteur(true)}>
+          <span>
+            <small>Compteur</small>
+            <strong>{formatHeures(machine.heures)}</strong>
+          </span>
+          <span className="compteur-action">Mettre à jour</span>
+        </button>
+      )}
+
       {estPV && <ControlePV machine={machine} apres={async (msg) => { await charger(); rechargerEntretien(); afficher(msg); }} />}
 
       <h2 className="titre-section">À prévoir</h2>
@@ -243,7 +293,7 @@ export default function Machine() {
 
       <div className="titre-ligne">
         <h2 className="titre-section">{estPV ? 'Entretien courant' : 'Qu’avez-vous fait ?'}</h2>
-        <button className="lien-bouton" onClick={() => { setEdition(!edition); setNouvelleTache(''); }}>
+        <button className="bouton compact" onClick={() => { setEdition(!edition); setNouvelleTache(''); }}>
           {edition ? 'Terminé' : 'Modifier la liste'}
         </button>
       </div>
@@ -280,6 +330,7 @@ export default function Machine() {
           <button key={t} className="tache" onClick={() => ouvrir(t)}>
             <strong>{t}</strong>
             <span>{resumeModele(t)}</span>
+            <StatutProcedure e={etatProcedure(machine, procedures[t], derniers[t])} />
           </button>
         ))}
         {!edition && (
@@ -297,7 +348,10 @@ export default function Machine() {
           <div key={h.id} className="ligne-hist sans-bouton">
             <span className="hist-haut">
               <strong className="hist-texte">{h.type}</strong>
-              <span className="hist-date">{h.heures != null ? `${nombreFr.format(h.heures)} h` : ''}</span>
+              <span className="hist-date">{h.heures != null && !estPV ? `${nombreFr.format(h.heures)} h` : ''}</span>
+              <button className="icone-bouton petit" aria-label={`Supprimer « ${h.type} » de l’historique`} onClick={() => supprimerHistorique(h)}>
+                <Icone nom="corbeille" taille={18} />
+              </button>
             </span>
             <span className="hist-qui">
               {dateLongue(h.date)}
@@ -313,6 +367,19 @@ export default function Machine() {
         ))}
         {historique.length === 0 && <p className="aide">Aucun entretien noté pour cette machine.</p>}
       </div>
+
+      {compteur && (
+        <FeuilleCompteurs
+          machines={[machine]}
+          fermer={() => setCompteur(false)}
+          apres={async (msg) => {
+            setCompteur(false);
+            await charger();
+            rechargerEntretien();
+            afficher(msg);
+          }}
+        />
+      )}
 
       {feuilleRappel && (
         <FeuilleRappel

@@ -8,6 +8,9 @@ import { statutControle } from '../alertes';
 import { lireMachines } from '../machines';
 import Icone from '../components/Icones';
 import FeuilleMachine from '../components/FeuilleMachine';
+import OngletsEntretien from '../components/OngletsEntretien';
+import FeuilleCompteurs from '../components/FeuilleCompteurs';
+import { useData } from '../data';
 
 export default function Entretien() {
   const navigate = useNavigate();
@@ -17,6 +20,8 @@ export default function Entretien() {
   const [rappels, setRappels] = useState([]);
   const [erreur, setErreur] = useState('');
   const [feuille, setFeuille] = useState(false);
+  const [compteurs, setCompteurs] = useState(false);
+  const { rechargerEntretien } = useData();
 
   const charger = useCallback(async () => {
     const [m, e, s, ra] = await Promise.all([
@@ -48,6 +53,7 @@ export default function Entretien() {
         <h1>Entretien</h1>
         <p className="aide">Choisissez la machine pour noter un entretien.</p>
       </header>
+      <OngletsEntretien />
 
       {erreur && (
         <p className="erreur bandeau" role="alert">
@@ -75,6 +81,15 @@ export default function Entretien() {
           </span>
         </Link>
       </div>
+
+      <button
+        className="bouton contour grand"
+        onClick={() => setCompteurs(true)}
+        disabled={!machines || machines.filter((m) => m.genre !== 'Pulvérisateur').length === 0}
+      >
+        <Icone nom="cle" taille={20} />
+        Saisir les heures des machines
+      </button>
 
       <h2 className="titre-section">Machines</h2>
       <div className="liste-lignes">
@@ -129,6 +144,18 @@ export default function Entretien() {
         <Icone nom="plus" taille={20} />
         Ajouter un véhicule
       </button>
+
+      {compteurs && (
+        <FeuilleCompteurs
+          machines={machines.filter((m) => m.genre !== 'Pulvérisateur')}
+          fermer={() => setCompteurs(false)}
+          apres={async () => {
+            setCompteurs(false);
+            await charger();
+            rechargerEntretien();
+          }}
+        />
+      )}
 
       {feuille && (
         <FeuilleMachine
