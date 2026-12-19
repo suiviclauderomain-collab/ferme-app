@@ -9,6 +9,7 @@ export function DataProvider({ children }) {
   const { session } = useAuth();
   const [parcelles, setParcelles] = useState([]);
   const [chargement, setChargement] = useState(true);
+  const [interventions, setInterventions] = useState([]);
   const [erreur, setErreur] = useState('');
   const [recolte, setRecolteEtat] = useState(() => {
     try {
@@ -41,9 +42,23 @@ export function DataProvider({ children }) {
     setChargement(false);
   }, []);
 
+  const rechargerInterventions = useCallback(async () => {
+    // Une seule récolte à la fois : on reste très en dessous de la limite de 1000 lignes par requête.
+    const { data, error } = await supabase
+      .from('interventions')
+      .select('id, parcelle_id, type, date, parcelles!inner(recolte)')
+      .eq('parcelles.recolte', recolte);
+    if (error) setErreur(error.message);
+    else setInterventions(data ?? []);
+  }, [recolte]);
+
   useEffect(() => {
     if (session) recharger();
   }, [session, recharger]);
+
+  useEffect(() => {
+    if (session) rechargerInterventions();
+  }, [session, rechargerInterventions]);
 
   const annees = useMemo(() => {
     const s = new Set(parcelles.map((p) => p.recolte));
@@ -51,7 +66,7 @@ export function DataProvider({ children }) {
     return [...s].sort((a, b) => a - b);
   }, [parcelles, recolte]);
 
-  const valeur = { parcelles, chargement, erreur, recharger, recolte, setRecolte, annees };
+  const valeur = { parcelles, chargement, erreur, recharger, recolte, setRecolte, annees, interventions, rechargerInterventions };
   return <DataContext.Provider value={valeur}>{children}</DataContext.Provider>;
 }
 

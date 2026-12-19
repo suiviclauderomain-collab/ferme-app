@@ -14,6 +14,11 @@ const CHEMINS = {
   cadenas: 'M5 11h14v9H5zM8 11V8a4 4 0 0 1 8 0v3',
   copie: 'M9 9h11v11H9zM5 15V6a2 2 0 0 1 2-2h9',
   fleche: 'M5 12h14M13 6l6 6-6 6',
+  retour: 'M15 6l-6 6 6 6',
+  lien: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+  suivant: 'M9 6l6 6-6 6',
+  loupe: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4',
+  corbeille: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
 };
 
 export default function Icone({ nom, taille = 22, epaisseur = 2 }) {
