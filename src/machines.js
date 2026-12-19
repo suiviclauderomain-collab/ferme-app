@@ -1,19 +1,29 @@
 import { supabase } from './supabase';
 
 const BASE = 'id, nom, genre, heures';
-const ETENDU = `${BASE}, controle_dernier, controle_echeance, controle_rdv`;
+const AVEC_CONTROLE = `${BASE}, controle_dernier, controle_echeance, controle_rdv`;
+const COMPLET = `${AVEC_CONTROLE}, taches`;
 
-// Si le script « 6 quater » n'est pas encore lancé, on lit quand même les machines
-export async function lireMachines() {
-  const r = await supabase.from('machines').select(ETENDU).order('nom');
-  if (!r.error) return r;
-  const b = await supabase.from('machines').select(BASE).order('nom');
-  return { data: b.data, error: r.error };
+// Types d'entretien proposés tant que la liste de la machine n'a pas été modifiée
+const PAR_GENRE = {
+  Tracteur: ['Vidange moteur', 'Vidange pont avant', 'Vidange vario', 'Filtre à air', 'Filtre à gasoil', 'Filtre AdBlue', 'Filtre vario', 'Graissage'],
+  'Moissonneuse-batteuse': ['Vidange moteur', 'Filtre à air', 'Filtre à gasoil', 'Graissage', 'Révision'],
+  Télescopique: ['Vidange moteur', 'Filtre à air', 'Filtre à gasoil', 'Graissage'],
+  Pulvérisateur: ['Changement des buses', 'Vidange pompe', 'Graissage', 'Rinçage et nettoyage', 'Hivernage'],
+  Remorque: ['Graissage', 'Contrôle des freins', 'Pneumatiques'],
+};
+export const tachesParDefaut = (genre) => PAR_GENRE[genre] ?? ['Graissage', 'Révision'];
+
+// Si un script SQL n'est pas encore lancé, on lit quand même la machine avec les colonnes disponibles
+async function lire(construire) {
+  let erreur = null;
+  for (const colonnes of [COMPLET, AVEC_CONTROLE, BASE]) {
+    const r = await construire(colonnes);
+    if (!r.error) return { data: r.data, error: erreur };
+    erreur = erreur ?? r.error;
+  }
+  return { data: null, error: erreur };
 }
 
-export async function lireMachine(id) {
-  const r = await supabase.from('machines').select(ETENDU).eq('id', id).maybeSingle();
-  if (!r.error) return r;
-  const b = await supabase.from('machines').select(BASE).eq('id', id).maybeSingle();
-  return { data: b.data, error: r.error };
-}
+export const lireMachines = () => lire((c) => supabase.from('machines').select(c).order('nom'));
+export const lireMachine = (id) => lire((c) => supabase.from('machines').select(c).eq('id', id).maybeSingle());

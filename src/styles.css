@@ -350,3 +350,15 @@ a.bouton { text-decoration: none; }
 .rappel-texte span { font-size: 12.5px; color: var(--discret); }
 .rappel .bouton.compact { padding: 0 14px; }
 .pv-carte { text-align: left; }
+
+/* Liste des types d'entretien modifiable */
+.titre-ligne { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; }
+.titre-ligne .titre-section { margin: 0; }
+.lien-bouton { background: transparent; border: 0; padding: 10px 4px; font-size: 14px; font-weight: 700; color: var(--vert-fonce); text-decoration: underline; }
+.lien-bouton.centre { align-self: center; font-weight: 600; color: var(--discret); }
+.tache-edition { background: #fff; border: 1px solid var(--bord); border-radius: 16px; padding: 8px 8px 8px 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 16px; font-weight: 600; }
+.tache-ajout { display: flex; gap: 8px; }
+.tache-ajout input { flex: 1; min-width: 0; height: 52px; padding: 0 14px; border-radius: 14px; border: 1px solid #c9c3ae; background: #fff; font-size: 16px; }
+.tache-ajout .bouton { flex: none; min-height: 52px; padding: 0 18px; }
+.case-a-cocher { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; color: #3e4a3e; }
+.case-a-cocher input { width: 22px; height: 22px; accent-color: var(--vert); }

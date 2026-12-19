@@ -5,22 +5,11 @@ import { lireNombre, messageBase, nombreFr } from '../format';
 import { aujourdhui, dateLongue } from '../interventions';
 import { dans, joursAvant, ajouterJours } from '../dates';
 import { useData } from '../data';
-import { lireMachine } from '../machines';
+import { lireMachine, tachesParDefaut } from '../machines';
 import ControlePV from '../components/ControlePV';
 import FeuilleRappel from '../components/FeuilleRappel';
 import Icone from '../components/Icones';
 import FeuilleMachine from '../components/FeuilleMachine';
-
-const TACHES = [
-  'Vidange moteur',
-  'Vidange pont avant',
-  'Vidange vario',
-  'Filtre à air',
-  'Filtre à gasoil',
-  'Filtre AdBlue',
-  'Filtre vario',
-];
-const TACHES_PV = ['Changement des buses', 'Filtres', 'Rinçage et nettoyage', 'Hivernage'];
 
 export default function Machine() {
   const { id } = useParams();
@@ -28,6 +17,8 @@ export default function Machine() {
   const { rechargerEntretien } = useData();
   const [rappels, setRappels] = useState([]);
   const [feuilleRappel, setFeuilleRappel] = useState(false);
+  const [edition, setEdition] = useState(false);
+  const [nouvelleTache, setNouvelleTache] = useState('');
   const [machine, setMachine] = useState(undefined); // undefined = chargement, null = introuvable
   const [historique, setHistorique] = useState([]);
   const [stock, setStock] = useState([]);
@@ -92,6 +83,7 @@ export default function Machine() {
       date: aujourdhui(),
       heures: machine.genre === 'Pulvérisateur' ? '' : String(machine.heures ?? '').replace('.', ','),
       prochain: '',
+      ajouter: true,
       commentaire: '',
       lignes,
     });
@@ -134,10 +126,24 @@ export default function Machine() {
     if (saisie.prochain.trim() !== '' && Number.isInteger(jours) && jours >= 1) {
       await supabase.from('rappels').insert({ machine_id: id, titre: type, echeance: ajouterJours(saisie.date, jours) });
     }
+    if (saisie.libre && saisie.ajouter) {
+      const actuelle = Array.isArray(machine.taches) ? machine.taches : tachesParDefaut(machine.genre);
+      if (!actuelle.some((x) => x.toLowerCase() === type.toLowerCase())) {
+        await supabase.from('machines').update({ taches: [...actuelle, type] }).eq('id', id);
+      }
+    }
     setSaisie(null);
     await charger();
     rechargerEntretien();
     afficher('Entretien enregistré · stock atelier mis à jour');
+  }
+
+  async function enregistrerTaches(liste) {
+    setErreur('');
+    const { data, error } = await supabase.from('machines').update({ taches: liste }).eq('id', id).select('id');
+    if (error) return setErreur(messageBase(error));
+    if (!data || data.length === 0) return setErreur('Modification refusée.');
+    await charger();
   }
 
   async function terminerRappel(r) {
@@ -175,8 +181,7 @@ export default function Machine() {
   }
 
   const estPV = machine.genre === 'Pulvérisateur';
-  const taches = estPV ? TACHES_PV : TACHES;
-  const personnalisees = Object.keys(modeles).filter((t) => !TACHES.includes(t) && !TACHES_PV.includes(t));
+  const taches = Array.isArray(machine.taches) ? machine.taches : tachesParDefaut(machine.genre);
   const apercu = saisie
     ? saisie.lignes.map((l) => {
         const p = parId[l.stock_id];
@@ -236,18 +241,54 @@ export default function Machine() {
         Programmer un entretien
       </button>
 
-      <h2 className="titre-section">{estPV ? 'Entretien courant' : 'Qu’avez-vous fait ?'}</h2>
-      <div className={estPV ? 'grille-taches' : 'liste-lignes'}>
-        {[...taches, ...personnalisees].map((t) => (
+      <div className="titre-ligne">
+        <h2 className="titre-section">{estPV ? 'Entretien courant' : 'Qu’avez-vous fait ?'}</h2>
+        <button className="lien-bouton" onClick={() => { setEdition(!edition); setNouvelleTache(''); }}>
+          {edition ? 'Terminé' : 'Modifier la liste'}
+        </button>
+      </div>
+      <div className={estPV && !edition ? 'grille-taches' : 'liste-lignes'}>
+        {edition && taches.map((t) => (
+          <div key={t} className="tache-edition">
+            <span>{t}</span>
+            <button className="icone-bouton" aria-label={`Retirer « ${t} » de la liste`} onClick={() => enregistrerTaches(taches.filter((x) => x !== t))}>
+              <Icone nom="corbeille" taille={20} />
+            </button>
+          </div>
+        ))}
+        {edition && (
+          <form
+            className="tache-ajout"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const nom = nouvelleTache.trim();
+              if (!nom || taches.some((x) => x.toLowerCase() === nom.toLowerCase())) return setNouvelleTache('');
+              setNouvelleTache('');
+              enregistrerTaches([...taches, nom]);
+            }}
+          >
+            <input value={nouvelleTache} onChange={(e) => setNouvelleTache(e.target.value)} placeholder="Nouveau type d’entretien" autoComplete="off" />
+            <button className="bouton principal">Ajouter</button>
+          </form>
+        )}
+        {edition && Array.isArray(machine.taches) && (
+          <button className="lien-bouton centre" onClick={() => window.confirm('Revenir à la liste d’origine pour ce type de machine ?') && enregistrerTaches(null)}>
+            Rétablir la liste d’origine
+          </button>
+        )}
+        {!edition && taches.map((t) => (
           <button key={t} className="tache" onClick={() => ouvrir(t)}>
             <strong>{t}</strong>
             <span>{resumeModele(t)}</span>
           </button>
         ))}
-        <button className="tache" onClick={() => ouvrir('', true)}>
-          <strong>Autre entretien</strong>
-          <span>Graissage, courroie…</span>
-        </button>
+        {!edition && (
+          <button className="tache" onClick={() => ouvrir('', true)}>
+            <strong>Autre entretien</strong>
+            <span>Ponctuel : vous pouvez l’ajouter à la liste</span>
+          </button>
+        )}
+        {!edition && taches.length === 0 && <p className="aide">Aucun type d’entretien : touchez « Modifier la liste » pour en ajouter.</p>}
       </div>
 
       <h2 className="titre-section">Historique</h2>
@@ -276,7 +317,7 @@ export default function Machine() {
       {feuilleRappel && (
         <FeuilleRappel
           machine={machine}
-          propositions={[...taches, ...personnalisees]}
+          propositions={taches}
           fermer={() => setFeuilleRappel(false)}
           apres={async (msg) => {
             setFeuilleRappel(false);
@@ -399,6 +440,12 @@ export default function Machine() {
               <p className="note-info">Stock sous le seuil : la pièce est ajoutée automatiquement dans Besoins.</p>
             )}
 
+            {saisie.libre && (
+              <label className="case-a-cocher">
+                <input type="checkbox" checked={saisie.ajouter} onChange={(e) => setSaisie({ ...saisie, ajouter: e.target.checked })} />
+                Ajouter ce type à la liste de cette machine
+              </label>
+            )}
             <label className="champ">
               Programmer le prochain dans … jours (facultatif)
               <input
