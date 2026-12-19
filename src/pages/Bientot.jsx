@@ -4,6 +4,7 @@ const TITRES = {
   '/saisie': 'Enregistrement des interventions',
   '/pannes': 'Pannes & observations',
   '/besoins': 'Besoins',
+  '/entretien/gasoil': 'Gasoil & AdBlue',
   '/entretien': 'Entretien',
   '/recap': 'Récap & exports',
 };

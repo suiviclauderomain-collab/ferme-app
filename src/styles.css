@@ -288,3 +288,36 @@ a.bouton { text-decoration: none; }
 .urgence-titre { font-size: 15px; font-weight: 700; }
 .urgence-lieu { font-size: 12.5px; color: var(--discret); }
 .urgences-suite { font-size: 13.5px; font-weight: 700; color: #8a2a14; text-align: center; padding: 4px; }
+
+/* Entretien et stock atelier */
+.titre-section { font-family: var(--titre); font-size: 18px; font-weight: 700; margin: 6px 0 0; }
+.pastille-icone.bleu { background: var(--bleu-clair); color: var(--bleu); }
+.tuile-icone.sable { background: var(--sable); color: var(--sable-texte); }
+.ligne-titre-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.ligne-heures { font-size: 13px; font-weight: 600; color: var(--discret); white-space: nowrap; }
+.tache { text-align: left; background: #fff; border: 1px solid var(--bord); border-radius: 16px; padding: 13px 16px; display: flex; flex-direction: column; gap: 2px; min-height: 64px; width: 100%; color: var(--texte); }
+.tache strong { font-size: 16px; }
+.tache span { font-size: 13px; color: var(--discret); }
+.ligne-hist.sans-bouton { cursor: default; }
+.feuille-entete { display: flex; flex-direction: column; gap: 2px; }
+.bloc-stock { background: #fff; border: 1px solid var(--bord); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.bloc-titre { font-size: 12.5px; font-weight: 700; color: var(--vert-fonce); }
+.ligne-stock { display: flex; flex-direction: column; gap: 4px; }
+.ligne-stock-haut { display: flex; gap: 8px; align-items: center; }
+.ligne-stock-haut select { flex: 1; min-width: 0; height: 48px; padding: 0 10px; border-radius: 12px; border: 1px solid #c9c3ae; background: #fff; font-size: 15px; }
+.ligne-stock-haut .quantite { width: 72px; height: 48px; padding: 0 8px; text-align: center; border-radius: 12px; border: 1px solid #c9c3ae; font-size: 16px; font-weight: 600; }
+.icone-bouton { flex: none; width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--bord); background: #fff; color: var(--rouge); display: flex; align-items: center; justify-content: center; }
+.ligne-stock-bas { font-size: 12.5px; color: var(--discret); }
+.ligne-stock-bas.alerte { color: var(--rouge); font-weight: 600; }
+.stock-haut { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.stock-qte { font-family: var(--titre); font-size: 20px; font-weight: 700; white-space: nowrap; }
+.stock-qte.bas { color: var(--rouge); }
+.jauge { display: block; height: 6px; border-radius: 3px; background: #ebe7d8; overflow: hidden; }
+.jauge span { display: block; height: 100%; border-radius: 3px; background: var(--vert); }
+.jauge span.bas { background: var(--rouge); }
+.badge-niveau.alone { align-self: flex-start; }
+.stepper { display: flex; align-items: center; gap: 10px; }
+.stepper button { width: 52px; height: 52px; border-radius: 26px; border: 1px solid #c9c3ae; background: #fff; font-size: 26px; font-weight: 600; line-height: 1; }
+.stepper input { flex: 1; min-width: 0; height: 52px; text-align: center; font-size: 20px; font-weight: 700; border-radius: 14px; border: 1px solid #c9c3ae; background: #fff; }
+
+.boutons.colonne { flex-direction: column; }

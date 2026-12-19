@@ -115,7 +115,7 @@ export default function Accueil() {
           </span>
           <span className="tuile-texte">
             <span className="tuile-titre petit">Entretien</span>
-            <span className="tuile-sous">Bientôt disponible</span>
+            <span className="tuile-sous">Machines, stock atelier</span>
           </span>
         </Link>
       </div>
