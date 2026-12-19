@@ -6,8 +6,13 @@ import Icone from '../components/Icones';
 import MenuUtilisateur from '../components/MenuUtilisateur';
 
 export default function Accueil() {
-  const { parcelles, recolte, setRecolte, annees, erreur, pannes } = useData();
-  const urgentes = pannes.filter((x) => x.niveau === 'urgent');
+  const { parcelles, recolte, setRecolte, annees, erreur, pannes, alertesEntretien } = useData();
+  const urgentes = [
+    ...pannes
+      .filter((x) => x.niveau === 'urgent')
+      .map((x) => ({ cle: x.id, titre: x.titre, detail: x.lieu || (x.genre === 'panne' ? 'Panne' : 'Observation'), vers: '/pannes' })),
+    ...alertesEntretien,
+  ];
   const [menu, setMenu] = useState(false);
   const duneAnnee = parcelles.filter((p) => p.recolte === recolte);
   const surface = duneAnnee.reduce((s, p) => s + Number(p.surface_ha || 0), 0);
@@ -66,15 +71,15 @@ export default function Accueil() {
             <Icone nom="pannes" taille={20} />À traiter en urgence
             <span className="urgences-nb">{urgentes.length}</span>
           </h2>
-          {urgentes.slice(0, 3).map((x) => (
-            <Link key={x.id} to="/pannes" className="urgence-ligne">
+          {urgentes.slice(0, 5).map((x) => (
+            <Link key={x.cle} to={x.vers} className="urgence-ligne">
               <span className="urgence-titre">{x.titre}</span>
-              <span className="urgence-lieu">{x.lieu || (x.genre === 'panne' ? 'Panne' : 'Observation')}</span>
+              <span className="urgence-lieu">{x.detail}</span>
             </Link>
           ))}
-          {urgentes.length > 3 && (
+          {urgentes.length > 5 && (
             <Link to="/pannes" className="urgences-suite">
-              Voir les {urgentes.length - 3} autres
+              Voir les {urgentes.length - 5} autres dans Pannes
             </Link>
           )}
         </section>
@@ -115,7 +120,9 @@ export default function Accueil() {
           </span>
           <span className="tuile-texte">
             <span className="tuile-titre petit">Entretien</span>
-            <span className="tuile-sous">Machines, stock atelier</span>
+            <span className="tuile-sous">
+              {alertesEntretien.length > 0 ? `${alertesEntretien.length} à prévoir` : 'Machines, stock atelier'}
+            </span>
           </span>
         </Link>
       </div>

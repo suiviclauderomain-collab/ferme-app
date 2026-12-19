@@ -3,6 +3,11 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '../supabase';
 import { lireNombre, messageBase, nombreFr } from '../format';
 import { aujourdhui, dateLongue } from '../interventions';
+import { dans, joursAvant, ajouterJours } from '../dates';
+import { useData } from '../data';
+import { lireMachine } from '../machines';
+import ControlePV from '../components/ControlePV';
+import FeuilleRappel from '../components/FeuilleRappel';
 import Icone from '../components/Icones';
 import FeuilleMachine from '../components/FeuilleMachine';
 
@@ -15,10 +20,14 @@ const TACHES = [
   'Filtre AdBlue',
   'Filtre vario',
 ];
+const TACHES_PV = ['Changement des buses', 'Filtres', 'Rinçage et nettoyage', 'Hivernage'];
 
 export default function Machine() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { rechargerEntretien } = useData();
+  const [rappels, setRappels] = useState([]);
+  const [feuilleRappel, setFeuilleRappel] = useState(false);
   const [machine, setMachine] = useState(undefined); // undefined = chargement, null = introuvable
   const [historique, setHistorique] = useState([]);
   const [stock, setStock] = useState([]);
@@ -31,8 +40,8 @@ export default function Machine() {
   const [message, setMessage] = useState('');
 
   const charger = useCallback(async () => {
-    const [m, h, s, mo] = await Promise.all([
-      supabase.from('machines').select('id, nom, genre, heures').eq('id', id).maybeSingle(),
+    const [m, h, s, mo, ra] = await Promise.all([
+      lireMachine(id),
       supabase
         .from('entretiens')
         .select('id, type, date, heures, commentaire, consommation, profiles(nom)')
@@ -42,14 +51,16 @@ export default function Machine() {
         .limit(30),
       supabase.from('stock_atelier').select('id, nom, quantite, seuil, unite').order('nom'),
       supabase.from('modeles_entretien').select('type, lignes').eq('machine_id', id),
+      supabase.from('rappels').select('id, titre, echeance').eq('machine_id', id).eq('fait', false).order('echeance'),
     ]);
-    const err = m.error || h.error || s.error || mo.error;
+    const err = m.error || h.error || s.error || mo.error || ra.error;
     if (err) setErreur(messageBase(err));
     else setErreur('');
     setMachine(m.data ?? null);
     setHistorique(h.data ?? []);
     setStock(s.data ?? []);
     setModeles(Object.fromEntries((mo.data ?? []).map((x) => [x.type, x.lignes])));
+    setRappels(ra.data ?? []);
   }, [id]);
 
   useEffect(() => {
@@ -79,7 +90,8 @@ export default function Machine() {
       type,
       libre,
       date: aujourdhui(),
-      heures: String(machine.heures ?? '').replace('.', ','),
+      heures: machine.genre === 'Pulvérisateur' ? '' : String(machine.heures ?? '').replace('.', ','),
+      prochain: '',
       commentaire: '',
       lignes,
     });
@@ -101,6 +113,9 @@ export default function Machine() {
     if (!type) return setErreurFeuille('Indiquez l’intitulé de l’entretien.');
     const h = saisie.heures.trim() === '' ? null : lireNombre(saisie.heures);
     if (h !== null && (Number.isNaN(h) || h < 0)) return setErreurFeuille('Le compteur doit être un nombre d’heures.');
+    if (saisie.prochain.trim() !== '' && !(Number.isInteger(lireNombre(saisie.prochain)) && lireNombre(saisie.prochain) >= 1)) {
+      return setErreurFeuille('Le prochain entretien se programme en nombre de jours entier, par exemple 250.');
+    }
     const mauvaise = saisie.lignes.find((l) => l.quantite !== '' && (Number.isNaN(lireNombre(l.quantite)) || lireNombre(l.quantite) < 0));
     if (mauvaise) return setErreurFeuille('Une quantité n’est pas un nombre.');
     const lignes = lignesValides().map((l) => ({ stock_id: l.stock_id, nom: parId[l.stock_id]?.nom ?? '', quantite: l.n }));
@@ -115,9 +130,31 @@ export default function Machine() {
     });
     setEnvoi(false);
     if (error) return setErreurFeuille(messageBase(error));
+    const jours = lireNombre(saisie.prochain || '');
+    if (saisie.prochain.trim() !== '' && Number.isInteger(jours) && jours >= 1) {
+      await supabase.from('rappels').insert({ machine_id: id, titre: type, echeance: ajouterJours(saisie.date, jours) });
+    }
     setSaisie(null);
     await charger();
+    rechargerEntretien();
     afficher('Entretien enregistré · stock atelier mis à jour');
+  }
+
+  async function terminerRappel(r) {
+    const { error } = await supabase.from('rappels').update({ fait: true }).eq('id', r.id);
+    if (error) return setErreur(messageBase(error));
+    await charger();
+    rechargerEntretien();
+    afficher(`« ${r.titre} » marqué comme fait`);
+  }
+
+  async function supprimerRappel(r) {
+    if (!window.confirm(`Supprimer le rappel « ${r.titre} » ?`)) return;
+    const { error } = await supabase.from('rappels').delete().eq('id', r.id);
+    if (error) return setErreur(messageBase(error));
+    await charger();
+    rechargerEntretien();
+    afficher('Rappel supprimé');
   }
 
   if (machine === undefined) {
@@ -137,7 +174,9 @@ export default function Machine() {
     );
   }
 
-  const personnalisees = Object.keys(modeles).filter((t) => !TACHES.includes(t));
+  const estPV = machine.genre === 'Pulvérisateur';
+  const taches = estPV ? TACHES_PV : TACHES;
+  const personnalisees = Object.keys(modeles).filter((t) => !TACHES.includes(t) && !TACHES_PV.includes(t));
   const apercu = saisie
     ? saisie.lignes.map((l) => {
         const p = parId[l.stock_id];
@@ -157,7 +196,7 @@ export default function Machine() {
         </Link>
         <div className="parcelle-titres">
           <p className="sous-titre">
-            {machine.genre} · {nombreFr.format(machine.heures)} h
+            {estPV ? 'Pulvérisateur · contrôle obligatoire' : `${machine.genre} · ${nombreFr.format(machine.heures)} h`}
           </p>
           <h1>{machine.nom}</h1>
         </div>
@@ -169,9 +208,37 @@ export default function Machine() {
         </p>
       )}
 
-      <h2 className="titre-section">Qu’avez-vous fait ?</h2>
+      {estPV && <ControlePV machine={machine} apres={async (msg) => { await charger(); rechargerEntretien(); afficher(msg); }} />}
+
+      <h2 className="titre-section">À prévoir</h2>
       <div className="liste-lignes">
-        {[...TACHES, ...personnalisees].map((t) => (
+        {rappels.map((r) => {
+          const j = joursAvant(r.echeance);
+          return (
+            <div key={r.id} className={'rappel' + (j <= 7 ? ' proche' : '')}>
+              <span className="rappel-texte">
+                <strong>{r.titre}</strong>
+                <span>
+                  {dateLongue(r.echeance)} · {dans(j)}
+                </span>
+              </span>
+              <button className="bouton compact" onClick={() => terminerRappel(r)}>Fait</button>
+              <button className="icone-bouton" aria-label="Supprimer ce rappel" onClick={() => supprimerRappel(r)}>
+                <Icone nom="corbeille" taille={20} />
+              </button>
+            </div>
+          );
+        })}
+        {rappels.length === 0 && <p className="aide">Aucun entretien programmé.</p>}
+      </div>
+      <button className="bouton pointille grand" onClick={() => setFeuilleRappel(true)}>
+        <Icone nom="plus" taille={20} />
+        Programmer un entretien
+      </button>
+
+      <h2 className="titre-section">{estPV ? 'Entretien courant' : 'Qu’avez-vous fait ?'}</h2>
+      <div className={estPV ? 'grille-taches' : 'liste-lignes'}>
+        {[...taches, ...personnalisees].map((t) => (
           <button key={t} className="tache" onClick={() => ouvrir(t)}>
             <strong>{t}</strong>
             <span>{resumeModele(t)}</span>
@@ -205,6 +272,20 @@ export default function Machine() {
         ))}
         {historique.length === 0 && <p className="aide">Aucun entretien noté pour cette machine.</p>}
       </div>
+
+      {feuilleRappel && (
+        <FeuilleRappel
+          machine={machine}
+          propositions={[...taches, ...personnalisees]}
+          fermer={() => setFeuilleRappel(false)}
+          apres={async (msg) => {
+            setFeuilleRappel(false);
+            await charger();
+            rechargerEntretien();
+            afficher(msg);
+          }}
+        />
+      )}
 
       <button className="bouton grand" onClick={() => setFeuilleMachine(true)}>
         Modifier la machine
@@ -242,15 +323,17 @@ export default function Machine() {
                 />
               </label>
             )}
-            <div className="deux-colonnes">
+            <div className={estPV ? '' : 'deux-colonnes'}>
               <label className="champ">
                 Date
                 <input type="date" value={saisie.date} onChange={(e) => setSaisie({ ...saisie, date: e.target.value })} required />
               </label>
-              <label className="champ">
-                Compteur (h)
-                <input inputMode="decimal" value={saisie.heures} onChange={(e) => setSaisie({ ...saisie, heures: e.target.value })} autoComplete="off" />
-              </label>
+              {!estPV && (
+                <label className="champ">
+                  Compteur (h)
+                  <input inputMode="decimal" value={saisie.heures} onChange={(e) => setSaisie({ ...saisie, heures: e.target.value })} autoComplete="off" />
+                </label>
+              )}
             </div>
 
             <div className="bloc-stock">
@@ -316,6 +399,19 @@ export default function Machine() {
               <p className="note-info">Stock sous le seuil : la pièce est ajoutée automatiquement dans Besoins.</p>
             )}
 
+            <label className="champ">
+              Programmer le prochain dans … jours (facultatif)
+              <input
+                inputMode="numeric"
+                value={saisie.prochain}
+                onChange={(e) => setSaisie({ ...saisie, prochain: e.target.value })}
+                placeholder="Ex. : 250"
+                autoComplete="off"
+              />
+              {saisie.prochain.trim() !== '' && Number.isInteger(lireNombre(saisie.prochain)) && lireNombre(saisie.prochain) >= 1 && (
+                <span className="aide">Rappel le {dateLongue(ajouterJours(saisie.date, lireNombre(saisie.prochain)))}.</span>
+              )}
+            </label>
             <label className="champ">
               Commentaire (facultatif)
               <textarea value={saisie.commentaire} onChange={(e) => setSaisie({ ...saisie, commentaire: e.target.value })} rows={2} />

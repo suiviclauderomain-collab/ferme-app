@@ -7,7 +7,7 @@ URL = os.environ["SUPABASE_URL"].rstrip("/")
 KEY = os.environ["SUPABASE_SERVICE_KEY"]
 TABLES = [
     "profiles", "parcelles", "interventions", "pannes", "besoins",
-    "machines", "entretiens", "modeles_entretien", "stock_atelier", "cuves", "mouvements_cuve",
+    "machines", "entretiens", "modeles_entretien", "rappels", "stock_atelier", "cuves", "mouvements_cuve",
 ]
 PAGE = 1000
 

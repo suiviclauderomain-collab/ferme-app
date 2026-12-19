@@ -3,6 +3,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../supabase';
 import { messageBase, nombreFr } from '../format';
 import { dateLongue } from '../interventions';
+import { dans, joursAvant } from '../dates';
+import { statutControle } from '../alertes';
+import { lireMachines } from '../machines';
 import Icone from '../components/Icones';
 import FeuilleMachine from '../components/FeuilleMachine';
 
@@ -11,19 +14,22 @@ export default function Entretien() {
   const [machines, setMachines] = useState(null);
   const [dernier, setDernier] = useState({});
   const [nbBas, setNbBas] = useState(0);
+  const [rappels, setRappels] = useState([]);
   const [erreur, setErreur] = useState('');
   const [feuille, setFeuille] = useState(false);
 
   const charger = useCallback(async () => {
-    const [m, e, s] = await Promise.all([
-      supabase.from('machines').select('id, nom, genre, heures').order('nom'),
+    const [m, e, s, ra] = await Promise.all([
+      lireMachines(),
       supabase.from('entretiens').select('machine_id, type, date').order('date', { ascending: false }).limit(500),
       supabase.from('stock_atelier').select('quantite, seuil'),
+      supabase.from('rappels').select('machine_id, titre, echeance').eq('fait', false).order('echeance'),
     ]);
-    const err = m.error || e.error || s.error;
+    const err = m.error || e.error || s.error || ra.error;
     if (err) setErreur(messageBase(err));
     else setErreur('');
     setMachines(m.data ?? []);
+    setRappels(ra.data ?? []);
     const d = {};
     (e.data ?? []).forEach((x) => {
       if (!d[x.machine_id]) d[x.machine_id] = x;
@@ -76,6 +82,10 @@ export default function Entretien() {
         {machines &&
           machines.map((m) => {
             const d = dernier[m.id];
+            const pv = m.genre === 'Pulvérisateur';
+            const sp = pv ? statutControle(m) : null;
+            const prochain = rappels.find((r) => r.machine_id === m.id);
+            const jp = prochain ? joursAvant(prochain.echeance) : null;
             return (
               <Link key={m.id} to={`/entretien/machine/${m.id}`} className="ligne-lien">
                 <span className="pastille-icone bleu">
@@ -84,9 +94,25 @@ export default function Entretien() {
                 <span className="ligne-texte">
                   <span className="ligne-titre-h">
                     <span className="ligne-titre">{m.nom}</span>
-                    <span className="ligne-heures">{nombreFr.format(m.heures)} h</span>
+                    {!pv && <span className="ligne-heures">{nombreFr.format(m.heures)} h</span>}
                   </span>
-                  <span className="ligne-sous">{d ? `Dernier : ${d.type} · ${dateLongue(d.date)}` : `${m.genre} · aucun entretien noté`}</span>
+                  <span className="ligne-sous">
+                    {pv
+                      ? `Contrôle périodique · ${m.controle_echeance ? `échéance ${dateLongue(m.controle_echeance)}` : 'échéance à renseigner'}`
+                      : d
+                        ? `Dernier : ${d.type} · ${dateLongue(d.date)}`
+                        : `${m.genre} · aucun entretien noté`}
+                  </span>
+                  {pv && (sp.etat === 'rappel' || sp.etat === 'retard') && (
+                    <span className={'badge-niveau alone ' + (sp.etat === 'retard' ? 'urgent' : 'attention')}>
+                      {sp.etat === 'retard' ? 'CONTRÔLE DÉPASSÉ' : 'RAPPEL : CONTRÔLE À PRÉVOIR'}
+                    </span>
+                  )}
+                  {prochain && jp <= 30 && (
+                    <span className={'badge-niveau alone ' + (jp <= 7 ? 'attention' : 'hiver')}>
+                      {prochain.titre.toUpperCase()} · {dans(jp).toUpperCase()}
+                    </span>
+                  )}
                 </span>
                 <Icone nom="suivant" />
               </Link>

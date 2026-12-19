@@ -321,3 +321,32 @@ a.bouton { text-decoration: none; }
 .stepper input { flex: 1; min-width: 0; height: 52px; text-align: center; font-size: 20px; font-weight: 700; border-radius: 14px; border: 1px solid #c9c3ae; background: #fff; }
 
 .boutons.colonne { flex-direction: column; }
+
+/* Pulvérisateur et rappels */
+.badge-niveau.attention { background: var(--sable); color: #8a5a0b; }
+.pv-carte { border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 8px; border: 1px solid; }
+.pv-carte.ok { background: var(--vert-clair); border-color: #b9d2bc; color: var(--vert-fonce); }
+.pv-carte.rappel, .pv-carte.inconnu { background: var(--sable); border-color: #d9c48f; color: var(--sable-texte); }
+.pv-carte.retard { background: var(--rouge-clair); border-color: #e2a596; color: #8a2a14; }
+.pv-badge { align-self: flex-start; background: #fff; font-size: 11px; font-weight: 700; letter-spacing: 0.05em; padding: 3px 9px; border-radius: 8px; }
+.pv-carte.retard .pv-badge { color: var(--rouge); }
+.pv-carte.rappel .pv-badge, .pv-carte.inconnu .pv-badge { color: #8a5a0b; }
+.pv-titre { font-size: 13px; font-weight: 600; }
+.pv-date { font-family: var(--titre); font-size: 34px; line-height: 1; font-weight: 700; }
+.pv-texte { font-size: 14px; line-height: 1.4; font-weight: 600; }
+.pv-lignes { background: #fff; border: 1px solid var(--bord); border-radius: 16px; padding: 4px 14px; display: flex; flex-direction: column; }
+.pv-lignes div { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid #efebdd; font-size: 14px; }
+.pv-lignes div:last-child { border-bottom: 0; }
+.pv-lignes span { color: var(--discret); }
+.pv-lignes .a-prendre { color: #8a5a0b; }
+.pv-rappel { background: #fff; border: 1px solid var(--bord); border-radius: 16px; padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; font-weight: 600; color: #3e4a3e; }
+.pv-rappel strong { font-family: var(--titre); font-size: 20px; color: var(--vert-fonce); }
+.grille-taches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.grille-taches .tache { min-height: 60px; }
+.rappel { background: #fff; border: 1px solid var(--bord); border-radius: 16px; padding: 10px 12px 10px 16px; display: flex; align-items: center; gap: 8px; }
+.rappel.proche { border-color: #d9c48f; background: #fbf3dd; }
+.rappel-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rappel-texte strong { font-size: 15px; }
+.rappel-texte span { font-size: 12.5px; color: var(--discret); }
+.rappel .bouton.compact { padding: 0 14px; }
+.pv-carte { text-align: left; }

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { supabase } from '../supabase';
 import { lireNombre, messageBase } from '../format';
 
-export const GENRES = ['Tracteur', 'Moissonneuse-batteuse', 'Télescopique', 'Remorque', 'Outil', 'Autre'];
+export const GENRES = ['Tracteur', 'Moissonneuse-batteuse', 'Télescopique', 'Pulvérisateur', 'Remorque', 'Outil', 'Autre'];
 
 export default function FeuilleMachine({ machine, fermer, apres }) {
   const nouvelle = !machine;
