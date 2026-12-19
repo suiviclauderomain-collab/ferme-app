@@ -17,6 +17,7 @@ export default function Entretien() {
   const [machines, setMachines] = useState(null);
   const [dernier, setDernier] = useState({});
   const [nbBas, setNbBas] = useState(0);
+  const [cuvesBasses, setCuvesBasses] = useState(0);
   const [rappels, setRappels] = useState([]);
   const [erreur, setErreur] = useState('');
   const [feuille, setFeuille] = useState(false);
@@ -24,12 +25,22 @@ export default function Entretien() {
   const { rechargerEntretien } = useData();
 
   const charger = useCallback(async () => {
-    const [m, e, s, ra] = await Promise.all([
+    const [m, e, s, ra, cu, ni] = await Promise.all([
       lireMachines(),
       supabase.from('entretiens').select('machine_id, type, date').order('date', { ascending: false }).limit(500),
       supabase.from('stock_atelier').select('quantite, seuil'),
       supabase.from('rappels').select('machine_id, titre, echeance').eq('fait', false).order('echeance'),
+      supabase.from('cuves').select('id, seuil_l'),
+      supabase.from('niveaux_cuves').select('cuve_id, niveau'),
     ]);
+    setCuvesBasses(
+      cu.error || ni.error
+        ? 0
+        : (cu.data ?? []).filter((c) => {
+            const n = (ni.data ?? []).find((x) => x.cuve_id === c.id);
+            return n?.niveau != null && c.seuil_l != null && Number(n.niveau) < Number(c.seuil_l);
+          }).length,
+    );
     const err = m.error || e.error || s.error || ra.error;
     if (err) setErreur(messageBase(err));
     else setErreur('');
@@ -68,7 +79,7 @@ export default function Entretien() {
           </span>
           <span className="tuile-texte">
             <span className="tuile-titre petit">Gasoil &amp; AdBlue</span>
-            <span className="tuile-sous">Bientôt disponible</span>
+            <span className="tuile-sous">{cuvesBasses > 0 ? `${cuvesBasses} sous le seuil` : 'Niveaux des cuves'}</span>
           </span>
         </Link>
         <Link to="/entretien/stock" className="tuile petite">

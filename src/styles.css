@@ -387,3 +387,22 @@ a.bouton { text-decoration: none; }
 .icone-bouton.petit { width: 36px; height: 36px; border-radius: 10px; margin-left: 6px; }
 .hist-haut { align-items: center; }
 .hist-haut .hist-texte { flex: 1; }
+
+/* Gasoil et AdBlue */
+.point-rouge { width: 9px; height: 9px; border-radius: 5px; background: #e2573b; margin-left: 6px; display: inline-block; }
+.cuve-carte { background: #fff; border: 1px solid var(--bord); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.cuve-carte.basse { border-color: #e2a596; }
+.cuve-nom { font-size: 13px; font-weight: 600; color: var(--discret); }
+.cuve-niveau { font-family: var(--titre); font-size: 44px; line-height: 1; font-weight: 700; }
+.cuve-niveau.basse { color: var(--rouge); }
+.cuve-jauge { position: relative; height: 16px; border-radius: 8px; background: #e6e1d0; margin-top: 4px; }
+.cuve-jauge > div { height: 16px; border-radius: 8px; background: var(--vert); }
+.cuve-jauge > div.bas { background: var(--rouge); }
+.cuve-seuil { position: absolute; top: -4px; width: 3px; height: 24px; border-radius: 2px; background: var(--texte); }
+.cuve-legende { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--discret); }
+.alerte-cuve { margin: 0; background: var(--rouge-clair); color: #8a2a14; border-radius: 12px; padding: 10px 12px; font-size: 13px; font-weight: 600; line-height: 1.4; }
+.ok-cuve { margin: 0; background: var(--vert-clair); color: var(--vert-fonce); border-radius: 12px; padding: 10px 12px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+.hist-valeur { font-size: 14px; font-weight: 700; color: #8a5a0b; white-space: nowrap; }
+.hist-valeur.plus { color: var(--vert-fonce); }
+.pv-rappel small { font-weight: 500; color: var(--discret); }
+.pv-rappel strong { white-space: nowrap; }

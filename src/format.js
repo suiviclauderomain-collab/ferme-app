@@ -55,7 +55,7 @@ export const nombreFr = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 
 // Message lisible quand la base n'a pas reçu le dernier script SQL
 export function messageBase(error) {
   if (/column|relation|function|schema cache|does not exist/i.test(error.message)) {
-    return 'La base de données n’est pas à jour : exécutez les scripts SQL du guide (étapes 6 ter, 6 quater et 6 quinquies) dans Supabase, puis rechargez la page.';
+    return 'La base de données n’est pas à jour : exécutez les scripts SQL du guide (étapes 6 ter à 6 septies) dans Supabase, puis rechargez la page.';
   }
   return error.message;
 }

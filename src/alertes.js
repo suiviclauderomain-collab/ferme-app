@@ -66,3 +66,20 @@ export function calculerAlertesHeures({ machines, procedures, derniers }) {
   });
   return liste;
 }
+
+// Cuves de gasoil et AdBlue sous leur seuil
+export function calculerAlertesCuves({ cuves, niveaux }) {
+  const liste = [];
+  cuves.forEach((c) => {
+    const n = niveaux.find((x) => x.cuve_id === c.id);
+    if (n?.niveau != null && c.seuil_l != null && Number(n.niveau) < Number(c.seuil_l)) {
+      liste.push({
+        cle: `cuve-${c.id}`,
+        titre: `${c.nom} sous le seuil`,
+        detail: `${new Intl.NumberFormat('fr-FR').format(Number(n.niveau))} L restants · livraison à prévoir`,
+        vers: '/entretien/gasoil',
+      });
+    }
+  });
+  return liste;
+}
