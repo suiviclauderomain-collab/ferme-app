@@ -147,6 +147,16 @@ export default function Accueil() {
           </span>
         </span>
       </Link>
+
+      <Link to="/recap" className="tuile ligne">
+        <span className="tuile-icone vert-clair">
+          <Icone nom="telecharger" />
+        </span>
+        <span className="tuile-texte">
+          <span className="tuile-titre petit">Récap &amp; exports</span>
+          <span className="tuile-sous">Interventions par parcelle · Excel, CSV, impression</span>
+        </span>
+      </Link>
     </>
   );
 }

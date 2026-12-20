@@ -17,6 +17,7 @@ import Stock from './pages/Stock';
 import Procedures from './pages/Procedures';
 import Gasoil from './pages/Gasoil';
 import Besoins from './pages/Besoins';
+import Recap from './pages/Recap';
 import PanneNouvelle from './pages/PanneNouvelle';
 import BarreNavigation from './components/BarreNavigation';
 
@@ -36,6 +37,7 @@ function Racine() {
               <Route path="/entretien" element={<Entretien />} />
               <Route path="/entretien/procedures" element={<Procedures />} />
               <Route path="/besoins" element={<Besoins />} />
+              <Route path="/recap" element={<Recap />} />
               <Route path="/entretien/gasoil" element={<Gasoil />} />
               <Route path="/entretien/stock" element={<Stock />} />
               <Route path="/entretien/machine/:id" element={<Machine />} />
