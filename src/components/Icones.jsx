@@ -18,6 +18,7 @@ const CHEMINS = {
   lien: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
   suivant: 'M9 6l6 6-6 6',
   loupe: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4',
+  imprimer: 'M7 9V3h10v6M4 9h16v9H4zM7 14h10v7H7z',
   corbeille: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
 };
 

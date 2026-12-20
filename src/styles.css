@@ -406,3 +406,20 @@ a.bouton { text-decoration: none; }
 .hist-valeur.plus { color: var(--vert-fonce); }
 .pv-rappel small { font-weight: 500; color: var(--discret); }
 .pv-rappel strong { white-space: nowrap; }
+
+/* Besoins */
+.badge-niveau { align-self: flex-start; }
+.badge-quantite { flex: none; background: #f3e2b8; color: #5e3a05; font-size: 14px; font-weight: 700; padding: 5px 11px; border-radius: 10px; white-space: nowrap; }
+.nouveau-besoin { border: 2px solid var(--vert); border-radius: 18px; padding: 14px; gap: 12px; }
+.pas-quantite { display: flex; gap: 8px; align-items: center; }
+.pas-quantite input { flex: 1; min-width: 0; text-align: center; font-weight: 700; font-size: 18px; }
+.pas-quantite .bouton { width: 48px; height: 48px; padding: 0; font-size: 22px; flex: none; }
+.titre-impression { display: none; }
+@media print {
+  .imprime-cache, .retour, .entete .bouton { display: none !important; }
+  .titre-impression { display: block; font-size: 20px; margin: 0 0 12px; }
+  .entete h1.titre-ecran { display: none; }
+  .fiche-fleche { display: none; }
+  .fiche-corps { display: none; }
+  .fiche-panne { break-inside: avoid; border-color: #999; }
+}

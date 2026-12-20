@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { supabase } from '../supabase';
 import { useData } from '../data';
 import { dateDuJour, ha, parcelles as nbParcelles } from '../format';
 import Icone from '../components/Icones';
@@ -14,6 +15,14 @@ export default function Accueil() {
     ...alertesEntretien,
   ];
   const [menu, setMenu] = useState(false);
+  const [nbBesoins, setNbBesoins] = useState(null);
+  useEffect(() => {
+    supabase
+      .from('besoins')
+      .select('id', { count: 'exact', head: true })
+      .eq('achete', false)
+      .then(({ count, error }) => setNbBesoins(error ? null : count ?? 0));
+  }, []);
   const duneAnnee = parcelles.filter((p) => p.recolte === recolte);
   const surface = duneAnnee.reduce((s, p) => s + Number(p.surface_ha || 0), 0);
 
@@ -111,7 +120,7 @@ export default function Accueil() {
           </span>
           <span className="tuile-texte">
             <span className="tuile-titre petit">Besoins</span>
-            <span className="tuile-sous">Bientôt disponible</span>
+            <span className="tuile-sous">{nbBesoins === null ? 'Pièces, carburant' : nbBesoins === 0 ? 'Rien à acheter' : `${nbBesoins} à acheter`}</span>
           </span>
         </Link>
         <Link to="/entretien" className="tuile petite">
