@@ -2,6 +2,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth';
 import { DataProvider } from './data';
 import Connexion from './pages/Connexion';
+import NouveauMotDePasse from './pages/NouveauMotDePasse';
 import Accueil from './pages/Accueil';
 import Assolement from './pages/Assolement';
 import Bientot from './pages/Bientot';
@@ -20,7 +21,8 @@ import PanneNouvelle from './pages/PanneNouvelle';
 import BarreNavigation from './components/BarreNavigation';
 
 function Racine() {
-  const { session, chargement } = useAuth();
+  const { session, chargement, recuperation } = useAuth();
+  if (session && recuperation) return <NouveauMotDePasse />;
   if (chargement) return <p className="chargement">Chargement…</p>;
   if (!session) return <Connexion />;
   return (

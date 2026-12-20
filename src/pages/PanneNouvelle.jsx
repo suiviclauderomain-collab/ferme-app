@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../supabase';
 import { useData } from '../data';
+import { messageBase } from '../format';
+import { MAX_PHOTOS, envoyerPhotos, messagePhoto, reduirePhoto, retirerPhotos } from '../photos';
 import Icone from '../components/Icones';
 
 const AUTRE = '__autre__';
@@ -22,6 +24,9 @@ export default function PanneNouvelle() {
   const [details, setDetails] = useState('');
   const [erreur, setErreur] = useState('');
   const [envoi, setEnvoi] = useState(false);
+  const [photos, setPhotos] = useState([]); // { blob, apercu }
+  const [lecture, setLecture] = useState(false);
+  const champPhoto = useRef(null);
 
   useEffect(() => {
     supabase
@@ -31,6 +36,32 @@ export default function PanneNouvelle() {
       .then(({ data }) => setMachines(data ?? []));
   }, []);
 
+  useEffect(() => () => photos.forEach((p) => URL.revokeObjectURL(p.apercu)), []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function choisirPhotos(ev) {
+    const fichiers = Array.from(ev.target.files ?? []).slice(0, MAX_PHOTOS - photos.length);
+    ev.target.value = '';
+    if (!fichiers.length) return;
+    setErreur('');
+    setLecture(true);
+    try {
+      const nouvelles = [];
+      for (const f of fichiers) {
+        const blob = await reduirePhoto(f);
+        nouvelles.push({ blob, apercu: URL.createObjectURL(blob) });
+      }
+      setPhotos((ancien) => [...ancien, ...nouvelles].slice(0, MAX_PHOTOS));
+    } catch {
+      setErreur('Impossible de lire cette photo. Essayez-en une autre (format JPEG ou PNG).');
+    }
+    setLecture(false);
+  }
+
+  function retirerPhoto(i) {
+    URL.revokeObjectURL(photos[i].apercu);
+    setPhotos(photos.filter((_, j) => j !== i));
+  }
+
   const duneAnnee = parcelles.filter((p) => p.recolte === recolte);
 
   async function enregistrer(ev) {
@@ -39,15 +70,29 @@ export default function PanneNouvelle() {
     if (!titre.trim()) return setErreur('Indiquez ce qui se passe.');
     if (lieu === AUTRE && !precision.trim()) return setErreur('Précisez le matériel ou la parcelle concerné.');
     setEnvoi(true);
-    const { error } = await supabase.from('pannes').insert({
+    let chemins = [];
+    if (photos.length) {
+      try {
+        chemins = await envoyerPhotos(photos.map((p) => p.blob));
+      } catch (e) {
+        setEnvoi(false);
+        return setErreur(messagePhoto(e));
+      }
+    }
+    const fiche = {
       genre,
       niveau,
       titre: titre.trim(),
       lieu: lieu === AUTRE ? precision.trim() : lieu || null,
       details: details.trim() || null,
-    });
+    };
+    if (chemins.length) fiche.photos = chemins;
+    const { error } = await supabase.from('pannes').insert(fiche);
     setEnvoi(false);
-    if (error) return setErreur(error.message);
+    if (error) {
+      await retirerPhotos(chemins);
+      return setErreur(chemins.length ? messageBase(error) : error.message);
+    }
     await rechargerPannes();
     navigate('/pannes');
   }
@@ -151,12 +196,34 @@ export default function PanneNouvelle() {
           />
         </label>
 
+        <div className="champ">
+          Photos (facultatif)
+          <div className="photos-saisie">
+            {photos.map((p, i) => (
+              <span key={p.apercu} className="photo-mini">
+                <img src={p.apercu} alt={`Photo ${i + 1}`} />
+                <button type="button" aria-label={`Retirer la photo ${i + 1}`} onClick={() => retirerPhoto(i)}>
+                  ×
+                </button>
+              </span>
+            ))}
+            {photos.length < MAX_PHOTOS && (
+              <button type="button" className="photo-ajout" onClick={() => champPhoto.current?.click()} disabled={lecture}>
+                <Icone nom="photo" taille={26} />
+                <span>{lecture ? 'Lecture…' : photos.length ? 'Ajouter' : 'Ajouter une photo'}</span>
+              </button>
+            )}
+          </div>
+          <input ref={champPhoto} type="file" accept="image/*" multiple hidden onChange={choisirPhotos} />
+          <span className="aide">Jusqu’à {MAX_PHOTOS} photos : prises avec l’appareil photo ou choisies dans la galerie.</span>
+        </div>
+
         {erreur && (
           <p className="erreur" role="alert">
             {erreur}
           </p>
         )}
-        <button className="bouton principal grand" disabled={envoi}>
+        <button className="bouton principal grand" disabled={envoi || lecture}>
           {envoi ? 'Enregistrement…' : 'Enregistrer'}
         </button>
         <p className="note-centre">

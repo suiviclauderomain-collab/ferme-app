@@ -3,12 +3,45 @@ import { Link } from 'react-router-dom';
 import { supabase } from '../supabase';
 import { useData } from '../data';
 import { ilYa } from '../format';
+import { adressesPhotos } from '../photos';
 import Icone from '../components/Icones';
 
 export const NIVEAUX = {
   urgent: { badge: 'URGENT', libelle: 'Urgent' },
   hiver: { badge: 'ENTRETIEN HIVER', libelle: 'Entretien hiver' },
 };
+
+function Photos({ chemins }) {
+  const [liste, setListe] = useState(null);
+  const [grande, setGrande] = useState(null);
+  useEffect(() => {
+    let annule = false;
+    adressesPhotos(chemins).then((r) => !annule && setListe(r));
+    return () => {
+      annule = true;
+    };
+  }, [chemins]);
+  if (!liste || liste.length === 0) return null;
+  return (
+    <>
+      <div className="photos-fiche">
+        {liste.map((p, i) => (
+          <button key={p.chemin} className="photo-mini grande-vignette" aria-label={`Agrandir la photo ${i + 1}`} onClick={() => setGrande(p.url)}>
+            <img src={p.url} alt={`Photo ${i + 1}`} />
+          </button>
+        ))}
+      </div>
+      {grande && (
+        <div className="photo-plein" role="dialog" aria-label="Photo agrandie" onClick={() => setGrande(null)}>
+          <img src={grande} alt="Photo agrandie" />
+          <button className="bouton principal" onClick={() => setGrande(null)}>
+            Fermer
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
 
 export default function Pannes() {
   const { pannes, rechargerPannes } = useData();
@@ -105,6 +138,7 @@ export default function Pannes() {
                   <span className="fiche-meta">
                     {x.profiles?.nom ? `${x.profiles.nom} · ` : ''}
                     {ilYa(x.cree_le)}
+                    {x.photos?.length ? ` · ${x.photos.length} photo${x.photos.length > 1 ? 's' : ''}` : ''}
                   </span>
                 </span>
                 <span className={'fiche-fleche' + (ouverte ? ' haut' : '')}>
@@ -114,6 +148,7 @@ export default function Pannes() {
               {ouverte && (
                 <div className="fiche-corps">
                   {x.details && <p className="fiche-details">{x.details}</p>}
+                  {x.photos?.length > 0 && <Photos chemins={x.photos} />}
                   <span className="aide">Une fois réparé ou traité, la fiche disparaît de cette liste.</span>
                   <div className="boutons">
                     <button className="bouton principal grand" onClick={() => realise(x)}>

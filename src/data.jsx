@@ -59,11 +59,11 @@ export function DataProvider({ children }) {
   }, [recolte]);
 
   const rechargerPannes = useCallback(async () => {
-    const { data, error } = await supabase
-      .from('pannes')
-      .select('id, genre, niveau, titre, lieu, details, cree_le, profiles(nom)')
-      .eq('realise', false)
-      .order('cree_le', { ascending: false });
+    const lire = (colonnes) =>
+      supabase.from('pannes').select(colonnes).eq('realise', false).order('cree_le', { ascending: false });
+    let { data, error } = await lire('id, genre, niveau, titre, lieu, details, photos, cree_le, profiles(nom)');
+    // script des photos pas encore lancé : on lit sans la colonne
+    if (error) ({ data, error } = await lire('id, genre, niveau, titre, lieu, details, cree_le, profiles(nom)'));
     if (error) setErreur(error.message);
     else setPannes(data ?? []);
   }, []);
