@@ -492,3 +492,4 @@ a.bouton { text-decoration: none; }
 @media print { .recap-page .etiquette.semence { background: none; border: 1px solid #111; color: #111; } }
 .lien-parcelle { display: inline-block; font-weight: 600; color: var(--vert-fonce); text-decoration: underline; margin: 4px 0 8px; }
 .fiche-details { white-space: pre-wrap; }
+.sorties-rapides { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; margin-bottom: 10px; }

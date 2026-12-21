@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../supabase';
 import { lireNombre, messageBase } from '../format';
@@ -10,6 +10,9 @@ const fr = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
 const L = (n) => `${fr.format(n)} L`;
 const txt = (v) => (v == null ? '' : String(v).replace('.', ','));
 const carburant = (c) => (c.produit === 'GNR' ? 'Gasoil GNR' : c.produit);
+// Boutons de sortie rapide (plein d'un tracteur)
+const SORTIES_RAPIDES = { AdBlue: [10, 20], GNR: [100, 200, 300] };
+const rapidesDe = (c) => SORTIES_RAPIDES[c.produit] ?? SORTIES_RAPIDES.GNR;
 
 export default function Gasoil() {
   const { rechargerEntretien } = useData();
@@ -22,6 +25,10 @@ export default function Gasoil() {
   const [erreurFeuille, setErreurFeuille] = useState('');
   const [envoi, setEnvoi] = useState(false);
   const [message, setMessage] = useState('');
+  const [deja, setDeja] = useState(0); // litres sortis avec les boutons depuis le dernier relevé
+  const [annulable, setAnnulable] = useState(null); // { id, litres }
+  const minuteur = useRef(null);
+  useEffect(() => () => clearTimeout(minuteur.current), []);
 
   const chargerCuves = useCallback(async () => {
     const [c, n] = await Promise.all([
@@ -72,8 +79,59 @@ export default function Gasoil() {
     if (msg) afficher(msg);
   }
 
+  // Sorties saisies avec les boutons (sans compteur) depuis la dernière lecture du compteur :
+  // le relevé suivant ne les retire pas une deuxième fois.
+  async function sortiesDejaSaisies() {
+    const { data: der } = await supabase
+      .from('mouvements_cuve')
+      .select('cree_le')
+      .eq('cuve_id', cuve.id)
+      .not('compteur_l', 'is', null)
+      .order('cree_le', { ascending: false })
+      .limit(1);
+    let q = supabase.from('mouvements_cuve').select('litres').eq('cuve_id', cuve.id).eq('type', 'sortie').is('compteur_l', null);
+    if (der?.[0]) q = q.gt('cree_le', der[0].cree_le);
+    const { data } = await q;
+    return (data ?? []).reduce((t, m) => t + Number(m.litres || 0), 0);
+  }
+
+  async function sortieRapide(litres) {
+    setErreur('');
+    clearTimeout(minuteur.current);
+    const { data, error } = await supabase
+      .from('mouvements_cuve')
+      .insert({ cuve_id: cuve.id, type: 'sortie', litres, compteur_l: null })
+      .select('id');
+    if (error) return setErreur(messageBase(error));
+    await rafraichir();
+    setAnnulable({ id: data?.[0]?.id, litres });
+    minuteur.current = setTimeout(() => setAnnulable(null), 6000);
+  }
+
+  async function annulerSortie() {
+    const a = annulable;
+    setAnnulable(null);
+    clearTimeout(minuteur.current);
+    if (!a?.id) return;
+    const { error } = await supabase.from('mouvements_cuve').delete().eq('id', a.id);
+    if (error) return setErreur(messageBase(error));
+    await rafraichir('Sortie annulée');
+  }
+
+  async function enregistrerSortie(e) {
+    e.preventDefault();
+    const q = nombre(f.qte ?? '');
+    if (invalide(q) || q === 0) return setErreurFeuille('Indiquez la quantité sortie, en litres.');
+    setFeuille(null);
+    await sortieRapide(q);
+  }
+
   function ouvrir(type) {
     setErreurFeuille('');
+    setAnnulable(null);
+    setDeja(0);
+    if (type === 'rel' || type === 'liv') sortiesDejaSaisies().then(setDeja);
+    if (type === 'sor') setF({ qte: '' });
     if (type === 'liv') setF({ qte: txt(cuve.livraison_l), compteur: txt(cuve.compteur) });
     if (type === 'rel') setF({ compteur: txt(cuve.compteur) });
     if (type === 'rec') setF({ mesure: txt(cuve.niveau), compteur: txt(cuve.compteur) });
@@ -99,7 +157,10 @@ export default function Gasoil() {
     if (invalide(q) || q === 0) return setErreurFeuille('Indiquez la quantité livrée, par exemple 5000.');
     if (c !== null && invalide(c)) return setErreurFeuille('Le compteur doit être un nombre de litres.');
     const lignes = [];
-    if (c !== null && cuve.compteur != null && c > cuve.compteur) lignes.push({ type: 'sortie', litres: c - cuve.compteur, compteur_l: c });
+    if (c !== null && cuve.compteur != null && c > cuve.compteur) {
+      const d = await sortiesDejaSaisies();
+      lignes.push({ type: 'sortie', litres: Math.max(0, c - cuve.compteur - d), compteur_l: c });
+    }
     lignes.push({ type: 'livraison', litres: q, compteur_l: c });
     await inserer(lignes, 'Livraison enregistrée · niveau mis à jour');
   }
@@ -111,7 +172,8 @@ export default function Gasoil() {
     if (cuve.compteur == null) return await inserer([{ type: 'sortie', litres: 0, compteur_l: c }], 'Premier relevé noté : le calcul démarre');
     if (c < cuve.compteur) return setErreurFeuille(`Le compteur (${L(c)}) est inférieur au dernier relevé (${L(cuve.compteur)}).`);
     if (c === cuve.compteur) return setErreurFeuille('C’est le même compteur que le dernier relevé : rien à enregistrer.');
-    await inserer([{ type: 'sortie', litres: c - cuve.compteur, compteur_l: c }], 'Relevé enregistré · niveau recalculé');
+    const d = await sortiesDejaSaisies();
+    await inserer([{ type: 'sortie', litres: Math.max(0, c - cuve.compteur - d), compteur_l: c }], 'Relevé enregistré · niveau recalculé');
   }
 
   async function enregistrerRecalage(e) {
@@ -155,10 +217,11 @@ export default function Gasoil() {
 
   // Aperçus dans les feuilles
   const cLiv = nombre(f.compteur ?? '');
-  const sortiAvant = feuille === 'liv' && cLiv !== null && !Number.isNaN(cLiv) && cuve?.compteur != null && cLiv > cuve.compteur ? cLiv - cuve.compteur : 0;
+  const sortiAvant = feuille === 'liv' && cLiv !== null && !Number.isNaN(cLiv) && cuve?.compteur != null && cLiv > cuve.compteur ? Math.max(0, cLiv - cuve.compteur - deja) : 0;
   const qLiv = nombre(f.qte ?? '') || 0;
   const cRel = nombre(f.compteur ?? '');
-  const utilise = feuille === 'rel' && cRel !== null && !Number.isNaN(cRel) && cuve?.compteur != null ? Math.max(0, cRel - cuve.compteur) : 0;
+  const auCompteur = feuille === 'rel' && cRel !== null && !Number.isNaN(cRel) && cuve?.compteur != null ? Math.max(0, cRel - cuve.compteur) : 0;
+  const utilise = Math.max(0, auCompteur - deja);
   const mesure = nombre(f.mesure ?? '');
 
   return (
@@ -236,6 +299,17 @@ export default function Gasoil() {
           </div>
 
           <h2 className="titre-section">Sorties</h2>
+          <p className="aide">Plein d’un tracteur : touchez la quantité, elle est retirée du niveau tout de suite.</p>
+          <div className="sorties-rapides">
+            {rapidesDe(cuve).map((q) => (
+              <button key={q} className="bouton principal grand" onClick={() => sortieRapide(q)}>
+                − {L(q)}
+              </button>
+            ))}
+            <button className="bouton contour grand" onClick={() => ouvrir('sor')}>
+              Autre
+            </button>
+          </div>
           <button className="tache" onClick={() => ouvrir('rel')}>
             <strong>Relever le compteur</strong>
             <span>Le niveau restant est recalculé</span>
@@ -249,7 +323,7 @@ export default function Gasoil() {
             {mouvements.map((m) => (
               <div key={m.id} className="ligne-hist sans-bouton">
                 <span className="hist-haut">
-                  <strong className="hist-texte">{m.type === 'livraison' ? 'Livraison' : m.type === 'sortie' ? 'Relevé du compteur' : 'Recalage du niveau'}</strong>
+                  <strong className="hist-texte">{m.type === 'livraison' ? 'Livraison' : m.type === 'sortie' ? (m.compteur_l == null ? 'Sortie (plein)' : 'Relevé du compteur') : 'Recalage du niveau'}</strong>
                   <span className={'hist-valeur' + (m.type === 'livraison' ? ' plus' : '')}>
                     {m.type === 'livraison' ? `+ ${L(Number(m.litres))}` : m.type === 'sortie' ? `− ${L(Number(m.litres))}` : `= ${L(Number(m.litres))}`}
                   </span>
@@ -279,11 +353,11 @@ export default function Gasoil() {
             className="feuille"
             role="dialog"
             aria-label={cuve.nom}
-            onSubmit={{ liv: enregistrerLivraison, rel: enregistrerReleve, rec: enregistrerRecalage, edit: enregistrerCuve }[feuille]}
+            onSubmit={{ sor: enregistrerSortie, liv: enregistrerLivraison, rel: enregistrerReleve, rec: enregistrerRecalage, edit: enregistrerCuve }[feuille]}
           >
             <div className="feuille-entete">
               <h2 className="feuille-titre">
-                {{ liv: 'Livraison reçue', rel: 'Relevé du compteur', rec: 'Recaler le niveau', edit: 'Modifier la cuve' }[feuille]}
+                {{ sor: 'Sortie de carburant', liv: 'Livraison reçue', rel: 'Relevé du compteur', rec: 'Recaler le niveau', edit: 'Modifier la cuve' }[feuille]}
               </h2>
               <span className="aide">{cuve.nom}</span>
             </div>
@@ -312,6 +386,21 @@ export default function Gasoil() {
               </>
             )}
 
+            {feuille === 'sor' && (
+              <>
+                <label className="champ">
+                  Quantité sortie (L)
+                  <input inputMode="decimal" value={f.qte ?? ''} onChange={(e) => setF({ ...f, qte: e.target.value })} placeholder={cuve.produit === 'AdBlue' ? 'Ex. : 15' : 'Ex. : 150'} autoComplete="off" autoFocus />
+                </label>
+                {cuve.niveau != null && (
+                  <div className="pv-rappel">
+                    <span>Reste dans la cuve</span>
+                    <strong>{L(Math.max(0, cuve.niveau - (nombre(f.qte ?? '') || 0)))}</strong>
+                  </div>
+                )}
+              </>
+            )}
+
             {feuille === 'rel' && (
               <>
                 <label className="champ">
@@ -321,8 +410,14 @@ export default function Gasoil() {
                 </label>
                 {cuve.compteur != null && (
                   <div className="bloc-stock">
+                    {deja > 0 && (
+                      <div className="pv-rappel">
+                        <span>Déjà saisi avec les boutons</span>
+                        <strong>{L(deja)}</strong>
+                      </div>
+                    )}
                     <div className="pv-rappel">
-                      <span>Sorti depuis le dernier relevé</span>
+                      <span>{deja > 0 ? 'Reste à retirer au compteur' : 'Sorti depuis le dernier relevé'}</span>
                       <strong>− {L(utilise)}</strong>
                     </div>
                     <div className="pv-rappel">
@@ -390,7 +485,7 @@ export default function Gasoil() {
             )}
             <div className="boutons colonne">
               <button className="bouton principal grand" disabled={envoi}>
-                {envoi ? 'Enregistrement…' : feuille === 'liv' ? 'Enregistrer la livraison' : feuille === 'rel' ? 'Enregistrer le relevé' : feuille === 'rec' ? 'Mettre à jour le niveau' : 'Enregistrer'}
+                {envoi ? 'Enregistrement…' : feuille === 'sor' ? 'Enregistrer la sortie' : feuille === 'liv' ? 'Enregistrer la livraison' : feuille === 'rel' ? 'Enregistrer le relevé' : feuille === 'rec' ? 'Mettre à jour le niveau' : 'Enregistrer'}
               </button>
               <button type="button" className="bouton grand" onClick={() => setFeuille(null)}>
                 Annuler
@@ -400,7 +495,14 @@ export default function Gasoil() {
         </>
       )}
 
-      {message && (
+      {annulable && (
+        <div className="toast avec-action" role="status">
+          <span>− {L(annulable.litres)} enregistré</span>
+          <button onClick={annulerSortie}>Annuler</button>
+        </div>
+      )}
+
+      {message && !annulable && (
         <div className="toast" role="status">
           {message}
         </div>
