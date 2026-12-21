@@ -4,7 +4,7 @@ import { supabase } from '../supabase';
 import { useData } from '../data';
 import { ha, lireNombre } from '../format';
 import {
-  ENGRAIS, TRAVAUX_SOL, TYPES, TYPE_PAR_CLE, aujourdhui, dateLongue, resume,
+  ENGRAIS, TRAVAUX_SOL, TYPES, TYPE_PAR_CLE, aujourdhui, dateLongue, estSemence, resume,
 } from '../interventions';
 import { SANS_CULTURE } from './SaisieCultures';
 import Icone from '../components/Icones';
@@ -15,7 +15,7 @@ const rendementFmt = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, 
 function formulaireVide() {
   return {
     date: aujourdhui(), commentaire: '', dose: '', variete: '', tonnage: '',
-    travail: TRAVAUX_SOL[0], engrais: ENGRAIS[0], precision: '', produit: '', intitule: '',
+    travail: TRAVAUX_SOL[0], engrais: ENGRAIS[0], precision: '', produit: '', intitule: '', semence: false,
   };
 }
 
@@ -34,6 +34,7 @@ function formulaireDepuis(e) {
     precision: d.precision ?? '',
     produit: d.produit ?? '',
     intitule: d.intitule ?? '',
+    semence: d.semence === true,
   };
 }
 
@@ -141,8 +142,9 @@ export default function SaisieParcelle() {
   async function enregistrer(ev) {
     ev.preventDefault();
     setErreur('');
-    const { details, erreur: msg } = construire(type, f);
+    const { details: base, erreur: msg } = construire(type, f);
     if (msg) return setErreur(msg);
+    const details = f.semence ? { ...base, semence: true } : base;
     const champs = { type, date: f.date, details, commentaire: f.commentaire.trim() || null };
     setEnvoi(true);
     const requete = editId
@@ -201,6 +203,8 @@ export default function SaisieParcelle() {
   const tonnage = lireNombre(f.tonnage);
   const rendement = type === 'moisson' && tonnage >= 0 && Number(parcelle.surface_ha) > 0 ? tonnage / Number(parcelle.surface_ha) : null;
   const def = TYPE_PAR_CLE[type];
+  const enSemence = (historique ?? []).some(estSemence);
+  const commentaires = (historique ?? []).filter((e) => e.commentaire);
 
   return (
     <>
@@ -213,6 +217,7 @@ export default function SaisieParcelle() {
             {parcelle.village} · {parcelle.culture || 'Sans culture'} · {parcelle.surface_ha == null ? '—' : ha(parcelle.surface_ha)}
           </p>
           <h1>{parcelle.nom}</h1>
+          {enSemence && <span className="etiquette semence">Semence</span>}
         </div>
         <span className="pastille-annee">{parcelle.recolte}</span>
       </header>
@@ -236,6 +241,30 @@ export default function SaisieParcelle() {
       ) : (
         <form className="formulaire" onSubmit={enregistrer}>
           {editId && !def.unique && <p className="bandeau-info">Vous modifiez une intervention déjà enregistrée.</p>}
+
+          {type === 'moisson' && enSemence && (
+            <div className="bandeau-semence" role="note">
+              <strong>Parcelle en semence : récolte à isoler</strong>
+              {commentaires.length > 0 ? (
+                <details>
+                  <summary>Ouvrir les commentaires de la parcelle ({commentaires.length})</summary>
+                  <ul>
+                    {commentaires.map((e) => (
+                      <li key={e.id}>
+                        <small>
+                          {TYPE_PAR_CLE[e.type]?.libelle ?? e.type} · {dateLongue(e.date)}
+                          {e.profiles?.nom ? ` · ${e.profiles.nom}` : ''}
+                        </small>
+                        {e.commentaire}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ) : (
+                <small>Aucun commentaire saisi sur cette parcelle.</small>
+              )}
+            </div>
+          )}
 
           {type === 'moisson' && (
             <div className="recap-semis">
@@ -374,6 +403,11 @@ export default function SaisieParcelle() {
             />
           </label>
 
+          <label className="case-a-cocher semence">
+            <input type="checkbox" checked={f.semence} onChange={(e) => setF((x) => ({ ...x, semence: e.target.checked }))} />
+            Semence (récolte à isoler à la moisson)
+          </label>
+
           {erreur && (
             <p className="erreur" role="alert">
               {erreur}
@@ -400,6 +434,7 @@ export default function SaisieParcelle() {
               <button key={e.id} className={'ligne-hist' + (e.id === editId ? ' courante' : '')} onClick={() => ouvrir(e)}>
                 <span className="hist-haut">
                   <span className="etiquette annee">{TYPE_PAR_CLE[e.type]?.libelle ?? e.type}</span>
+                  {estSemence(e) && <span className="etiquette semence">Semence</span>}
                   <span className="hist-date">{dateLongue(e.date)}</span>
                 </span>
                 <span className="hist-texte">{resume(e.type, e.details)}</span>

@@ -35,6 +35,7 @@ export default function Recap() {
   const [village, setVillage] = useState(TOUS);
   const [culture, setCulture] = useState(TOUS);
   const [type, setType] = useState(TOUS);
+  const [semence, setSemence] = useState(TOUS);
   const [exportEnCours, setExportEnCours] = useState(false);
 
   useEffect(() => {
@@ -60,16 +61,26 @@ export default function Recap() {
   const cultures = useMemo(() => [...new Set((lignes ?? []).map((l) => l.culture).filter(Boolean))].sort(comparer), [lignes]);
   const listeAnnees = [...new Set([recolteGlobale, ...(annees ?? [])])].sort((a, b) => b - a);
 
+  // Parcelles en semence : une de leurs interventions porte la case Semence
+  const parcellesSemence = useMemo(() => new Set((lignes ?? []).filter((l) => l.semence).map((l) => l.cle)), [lignes]);
+  const seulementSemence = semence !== TOUS;
+
   const affichees = useMemo(
     () =>
       (lignes ?? [])
-        .filter((l) => (village === TOUS || l.village === village) && (culture === TOUS || l.culture === culture) && (type === TOUS || l.type === type))
+        .filter(
+          (l) =>
+            (village === TOUS || l.village === village) &&
+            (culture === TOUS || l.culture === culture) &&
+            (type === TOUS || l.type === type) &&
+            (!seulementSemence || parcellesSemence.has(l.cle)),
+        )
         .sort((a, b) => (a.date === b.date ? 0 : a.date < b.date ? 1 : -1)),
-    [lignes, village, culture, type],
+    [lignes, village, culture, type, seulementSemence, parcellesSemence],
   );
   const stats = useMemo(() => statistiques(affichees), [affichees]);
 
-  const resumeFiltres = [`Récolte ${recolte}`, village === TOUS ? 'Tous les villages' : village, culture === TOUS ? 'Toutes les cultures' : culture, type === TOUS ? 'Toutes les interventions' : TYPES.find((t) => t.cle === type)?.libelle].join(' · ');
+  const resumeFiltres = [`Récolte ${recolte}`, village === TOUS ? 'Tous les villages' : village, culture === TOUS ? 'Toutes les cultures' : culture, type === TOUS ? 'Toutes les interventions' : TYPES.find((t) => t.cle === type)?.libelle, seulementSemence ? 'Parcelles en semence' : null].filter(Boolean).join(' · ');
   const nomFichier = (ext) => `interventions-${recolte}.${ext}`;
 
   async function excel() {
@@ -110,6 +121,7 @@ export default function Recap() {
         <Filtre id="f-village" titre="Village" valeur={village} onChange={setVillage} options={villages} toutes="Tous" />
         <Filtre id="f-culture" titre="Culture" valeur={culture} onChange={setCulture} options={cultures} toutes="Toutes" />
         <Filtre id="f-inter" titre="Intervention" valeur={type} onChange={setType} options={TYPES.map((t) => ({ valeur: t.cle, libelle: t.libelle }))} toutes="Toutes" />
+        <Filtre id="f-semence" titre="Semence" valeur={semence} onChange={setSemence} options={[{ valeur: 'oui', libelle: 'En semence' }]} toutes="Toutes" />
         <label className="champ" htmlFor="f-annee">
           Récolte
           <select id="f-annee" value={recolte} onChange={(e) => setRecolte(Number(e.target.value))}>
@@ -179,12 +191,18 @@ export default function Recap() {
               <tr key={l.id}>
                 <td>{dateLongue(l.date)}</td>
                 <td>{l.village}</td>
-                <td>{l.parcelle}</td>
+                <td>
+                  {l.parcelle}
+                  {parcellesSemence.has(l.cle) && <span className="etiquette semence recap-semence">Semence</span>}
+                </td>
                 <td>{l.culture}</td>
                 <td>
                   <span className="etiquette-type">{l.intervention}</span>
                 </td>
-                <td>{l.detail || '–'}</td>
+                <td>
+                  {l.detail || '–'}
+                  {seulementSemence && l.commentaire && <span className="recap-commentaire">« {l.commentaire} »</span>}
+                </td>
                 <td>{l.doseTexte}</td>
                 <td>{l.par}</td>
               </tr>

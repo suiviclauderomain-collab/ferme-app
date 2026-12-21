@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useData } from '../data';
 import { comparer, ha } from '../format';
-import { TYPE_PAR_CLE, TYPES_SUIVIS, dateCourte } from '../interventions';
+import { TYPE_PAR_CLE, TYPES_SUIVIS, dateCourte, estSemence } from '../interventions';
 import { SANS_CULTURE } from './SaisieCultures';
 import EtapesSaisie from '../components/EtapesSaisie';
 
@@ -23,6 +23,7 @@ export default function SaisieParcelles() {
     const m = new Map();
     for (const i of interventions) {
       const ligne = m.get(i.parcelle_id) ?? {};
+      if (estSemence(i)) ligne.semence = true;
       const t = ligne[i.type] ?? { n: 0, derniere: '' };
       t.n += 1;
       if (i.date > t.derniere) t.derniere = i.date;
@@ -51,6 +52,7 @@ export default function SaisieParcelles() {
               </span>
               {p.precedent && <span className="precedent">Précédent : {p.precedent}</span>}
               <span className="etiquettes">
+                {faits.semence && <span className="etiquette semence">Semence · récolte à isoler</span>}
                 {TYPES_SUIVIS.map((cle) => {
                   const t = faits[cle];
                   const nom = TYPE_PAR_CLE[cle].court;

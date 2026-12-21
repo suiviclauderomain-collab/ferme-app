@@ -58,6 +58,7 @@ function versLigne(e) {
     unite,
     doseTexte: dose == null ? '–' : `${nb.format(dose)} ${unite}`,
     commentaire: e.commentaire ?? '',
+    semence: e.details?.semence === true,
     par: e.profiles?.nom ?? '',
     cle: `${p.village}|${p.nom}|${p.culture}`,
   };

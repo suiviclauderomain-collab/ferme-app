@@ -52,7 +52,7 @@ export function DataProvider({ children }) {
     // Une seule récolte à la fois : on reste très en dessous de la limite de 1000 lignes par requête.
     const { data, error } = await supabase
       .from('interventions')
-      .select('id, parcelle_id, type, date, parcelles!inner(recolte)')
+      .select('id, parcelle_id, type, date, semence:details->semence, parcelles!inner(recolte)')
       .eq('parcelles.recolte', recolte);
     if (error) setErreur(error.message);
     else setInterventions(data ?? []);
