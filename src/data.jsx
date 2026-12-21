@@ -11,7 +11,8 @@ export function DataProvider({ children }) {
   const [parcelles, setParcelles] = useState([]);
   const [chargement, setChargement] = useState(true);
   const [interventions, setInterventions] = useState([]);
-  const [pannes, setPannes] = useState([]);
+  const [pannesSeules, setPannes] = useState([]);
+  const [semences, setSemences] = useState([]);
   const [rappels, setRappels] = useState([]);
   const [controles, setControles] = useState([]);
   const [compteurs, setCompteurs] = useState({ machines: [], procedures: [], derniers: [] });
@@ -58,7 +59,19 @@ export function DataProvider({ children }) {
     else setInterventions(data ?? []);
   }, [recolte]);
 
+  // Parcelles semées en semence : alerte « récolte à isoler » à partir du 15 juin de leur récolte
+  const rechargerSemences = useCallback(async () => {
+    const { data, error } = await supabase
+      .from('interventions')
+      .select('id, date, details, commentaire, cree_le, parcelles!inner(id, recolte, village, nom, culture)')
+      .eq('type', 'semis')
+      .eq('details->>semence', 'true');
+    if (error) return setErreur(error.message);
+    setSemences(data ?? []);
+  }, []);
+
   const rechargerPannes = useCallback(async () => {
+    rechargerSemences();
     const lire = (colonnes) =>
       supabase.from('pannes').select(colonnes).eq('realise', false).order('cree_le', { ascending: false });
     let { data, error } = await lire('id, genre, niveau, titre, lieu, details, photos, cree_le, profiles(nom)');
@@ -112,7 +125,28 @@ export function DataProvider({ children }) {
     return [...s].sort((a, b) => a - b);
   }, [parcelles, recolte]);
 
-  const valeur = { parcelles, chargement, erreur, recharger, recolte, setRecolte, annees, interventions, rechargerInterventions, pannes, rechargerPannes, alertesEntretien, rechargerEntretien };
+  // Les alertes semence sont mêlées aux pannes urgentes : même liste, même bouton « Réalisé »
+  const pannes = useMemo(() => {
+    const jour = new Date().toLocaleDateString('sv-SE');
+    const alertes = semences
+      .filter((s) => s.details?.semence === true && !s.details?.semence_traitee && jour >= `${s.parcelles.recolte}-06-15`)
+      .map((s) => ({
+        id: 'semence-' + s.id,
+        source: 'semence',
+        intervention: s,
+        genre: 'semence',
+        niveau: 'urgent',
+        titre: `Semence : isoler la récolte de ${s.parcelles.nom}`,
+        lieu: [s.parcelles.village, s.parcelles.culture].filter(Boolean).join(' · '),
+        details: [s.details?.variete ? `Variété : ${s.details.variete}` : null, s.commentaire ? `Commentaire du semis : ${s.commentaire}` : null]
+          .filter(Boolean)
+          .join('\n'),
+        cree_le: `${s.parcelles.recolte}-06-15T06:00:00`,
+      }));
+    return [...alertes, ...pannesSeules];
+  }, [semences, pannesSeules]);
+
+  const valeur = { rechargerSemences, parcelles, chargement, erreur, recharger, recolte, setRecolte, annees, interventions, rechargerInterventions, pannes, rechargerPannes, alertesEntretien, rechargerEntretien };
   return <DataContext.Provider value={valeur}>{children}</DataContext.Provider>;
 }
 

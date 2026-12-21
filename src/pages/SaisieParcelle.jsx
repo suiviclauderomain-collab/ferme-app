@@ -35,6 +35,7 @@ function formulaireDepuis(e) {
     produit: d.produit ?? '',
     intitule: d.intitule ?? '',
     semence: d.semence === true,
+    traitee: d.semence_traitee === true,
   };
 }
 
@@ -75,7 +76,7 @@ function construire(type, f) {
 
 export default function SaisieParcelle() {
   const { id } = useParams();
-  const { parcelles, chargement, rechargerInterventions } = useData();
+  const { parcelles, chargement, rechargerInterventions, rechargerSemences } = useData();
   const parcelle = parcelles.find((p) => p.id === id);
 
   const [historique, setHistorique] = useState(null); // null = chargement
@@ -144,7 +145,8 @@ export default function SaisieParcelle() {
     setErreur('');
     const { details: base, erreur: msg } = construire(type, f);
     if (msg) return setErreur(msg);
-    const details = f.semence ? { ...base, semence: true } : base;
+    let details = base;
+    if (type === 'semis' && f.semence) details = { ...base, semence: true, ...(f.traitee ? { semence_traitee: true } : {}) };
     const champs = { type, date: f.date, details, commentaire: f.commentaire.trim() || null };
     setEnvoi(true);
     const requete = editId
@@ -156,6 +158,7 @@ export default function SaisieParcelle() {
     if (!data || data.length === 0) return setErreur('Enregistrement refusé : vos droits ne le permettent pas.');
     const liste = await chargerHistorique();
     rechargerInterventions();
+    if (type === 'semis') rechargerSemences();
     afficher(`${TYPE_PAR_CLE[type].libelle} ${editId ? 'modifié' : 'enregistré'}`);
     if (TYPE_PAR_CLE[type].unique) {
       const e = liste.find((x) => x.id === data[0].id);
@@ -178,6 +181,7 @@ export default function SaisieParcelle() {
     if (!data || data.length === 0) return setErreur('Suppression refusée.');
     const liste = await chargerHistorique();
     rechargerInterventions();
+    rechargerSemences();
     afficher('Intervention supprimée');
     choisirType(type, liste);
   }
@@ -403,10 +407,12 @@ export default function SaisieParcelle() {
             />
           </label>
 
+          {type === 'semis' && (
           <label className="case-a-cocher semence">
             <input type="checkbox" checked={f.semence} onChange={(e) => setF((x) => ({ ...x, semence: e.target.checked }))} />
             Semence (récolte à isoler à la moisson)
           </label>
+          )}
 
           {erreur && (
             <p className="erreur" role="alert">

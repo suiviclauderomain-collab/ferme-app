@@ -490,3 +490,5 @@ a.bouton { text-decoration: none; }
 .recap-semence { margin-left: 6px; font-size: 11px; padding: 1px 6px; }
 .recap-commentaire { display: block; font-size: 12px; color: #6b5a3a; font-style: italic; margin-top: 2px; white-space: pre-wrap; }
 @media print { .recap-page .etiquette.semence { background: none; border: 1px solid #111; color: #111; } }
+.lien-parcelle { display: inline-block; font-weight: 600; color: var(--vert-fonce); text-decoration: underline; margin: 4px 0 8px; }
+.fiche-details { white-space: pre-wrap; }

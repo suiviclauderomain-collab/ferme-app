@@ -47,7 +47,7 @@ export function resume(type, d = {}) {
   }
 }
 
-// Une parcelle est « en semence » dès qu'une de ses interventions porte la case Semence.
+// Une parcelle est « en semence » quand son semis porte la case Semence.
 export function estSemence(i) {
-  return i?.semence === true || i?.details?.semence === true;
+  return i?.type === 'semis' && (i?.semence === true || i?.details?.semence === true);
 }

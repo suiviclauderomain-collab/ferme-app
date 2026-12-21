@@ -61,7 +61,22 @@ export default function Pannes() {
 
   async function marquer(id, realise) {
     setErreur('');
+    if (id.startsWith('semence-')) return marquerSemence(id.slice(8), realise);
     const { data, error } = await supabase.from('pannes').update({ realise }).eq('id', id).select('id');
+    if (error) return setErreur(error.message);
+    if (!data || data.length === 0) return setErreur('Modification refusée : vos droits ne le permettent pas.');
+    await rechargerPannes();
+    return true;
+  }
+
+  // Alerte semence : on note « traitée » dans le semis, la parcelle reste en semence
+  async function marquerSemence(id, traitee) {
+    const { data: lu, error: e1 } = await supabase.from('interventions').select('details').eq('id', id).maybeSingle();
+    if (e1) return setErreur(e1.message);
+    const details = { ...(lu?.details || {}) };
+    if (traitee) details.semence_traitee = true;
+    else delete details.semence_traitee;
+    const { data, error } = await supabase.from('interventions').update({ details }).eq('id', id).select('id');
     if (error) return setErreur(error.message);
     if (!data || data.length === 0) return setErreur('Modification refusée : vos droits ne le permettent pas.');
     await rechargerPannes();
@@ -130,14 +145,18 @@ export default function Pannes() {
                   <span className="fiche-haut">
                     <span className={'badge-niveau ' + (urgent ? 'urgent' : 'hiver')}>{NIVEAUX[x.niveau]?.badge}</span>
                     <span className="fiche-genre">
-                      {x.genre === 'panne' ? 'Panne' : 'Observation'}
+                      {x.genre === 'panne' ? 'Panne' : x.genre === 'semence' ? 'Semence' : 'Observation'}
                       {x.lieu ? ` · ${x.lieu}` : ''}
                     </span>
                   </span>
                   <span className="fiche-titre">{x.titre}</span>
                   <span className="fiche-meta">
-                    {x.profiles?.nom ? `${x.profiles.nom} · ` : ''}
-                    {ilYa(x.cree_le)}
+                    {x.source === 'semence' ? `Récolte ${x.intervention.parcelles.recolte} · à partir du 15 juin` : (
+                      <>
+                        {x.profiles?.nom ? `${x.profiles.nom} · ` : ''}
+                        {ilYa(x.cree_le)}
+                      </>
+                    )}
                     {x.photos?.length ? ` · ${x.photos.length} photo${x.photos.length > 1 ? 's' : ''}` : ''}
                   </span>
                 </span>
@@ -148,6 +167,11 @@ export default function Pannes() {
               {ouverte && (
                 <div className="fiche-corps">
                   {x.details && <p className="fiche-details">{x.details}</p>}
+                  {x.source === 'semence' && (
+                    <Link to={`/saisie/parcelle/${x.intervention.parcelles.id}`} className="lien-parcelle">
+                      Ouvrir la fiche de la parcelle et tous ses commentaires
+                    </Link>
+                  )}
                   {x.photos?.length > 0 && <Photos chemins={x.photos} />}
                   <span className="aide">Une fois réparé ou traité, la fiche disparaît de cette liste.</span>
                   <div className="boutons">
