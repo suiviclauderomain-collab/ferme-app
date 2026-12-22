@@ -77,7 +77,7 @@ export function statistiques(lignes) {
   });
   const t = [...moissons.values()].reduce((a, m) => a + m.t, 0);
   const ha = [...moissons.values()].reduce((a, m) => a + m.ha, 0);
-  return { parcelles: parcelles.size, surface, interventions: lignes.length, rendement: ha > 0 ? t / ha : null };
+  return { parcelles: parcelles.size, surface, interventions: lignes.length, tonnage: t, rendement: ha > 0 ? t / ha : null };
 }
 
 const ENTETES = ['Date', 'Village', 'Parcelle', 'Culture', 'Surface (ha)', 'Intervention', 'Détail', 'Dose', 'Unité', 'Commentaire', 'Saisi par'];

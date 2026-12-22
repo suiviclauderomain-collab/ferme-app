@@ -149,10 +149,17 @@ export default function Recap() {
           <span>Surface totale</span>
           <strong>{lignes ? ha(stats.surface) : '…'}</strong>
         </div>
-        <div>
-          <span>Interventions</span>
-          <strong>{lignes ? stats.interventions : '…'}</strong>
-        </div>
+        {type === 'moisson' ? (
+          <div>
+            <span>Tonnage total</span>
+            <strong>{lignes ? `${nb.format(stats.tonnage)} t` : '…'}</strong>
+          </div>
+        ) : (
+          <div>
+            <span>Interventions</span>
+            <strong>{lignes ? stats.interventions : '…'}</strong>
+          </div>
+        )}
         <div>
           <span>Rendement moyen</span>
           <strong>{stats.rendement != null ? `${nb.format(stats.rendement)} t/ha` : 'à venir'}</strong>
