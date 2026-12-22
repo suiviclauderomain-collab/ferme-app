@@ -18,6 +18,9 @@ import Procedures from './pages/Procedures';
 import Gasoil from './pages/Gasoil';
 import Besoins from './pages/Besoins';
 import Recap from './pages/Recap';
+import Ventes from './pages/Ventes';
+import VenteNouvelle from './pages/VenteNouvelle';
+import VenteAVendre from './pages/VenteAVendre';
 import PanneNouvelle from './pages/PanneNouvelle';
 import BarreNavigation from './components/BarreNavigation';
 
@@ -38,6 +41,10 @@ function Racine() {
               <Route path="/entretien/procedures" element={<Procedures />} />
               <Route path="/besoins" element={<Besoins />} />
               <Route path="/recap" element={<Recap />} />
+              <Route path="/ventes" element={<Ventes />} />
+              <Route path="/ventes/nouvelle" element={<VenteNouvelle />} />
+              <Route path="/ventes/a-vendre" element={<VenteAVendre />} />
+              <Route path="/ventes/:id" element={<VenteNouvelle />} />
               <Route path="/entretien/gasoil" element={<Gasoil />} />
               <Route path="/entretien/stock" element={<Stock />} />
               <Route path="/entretien/machine/:id" element={<Machine />} />

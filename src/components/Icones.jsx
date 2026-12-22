@@ -20,6 +20,7 @@ const CHEMINS = {
   loupe: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4',
   photo: 'M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
   imprimer: 'M7 9V3h10v6M4 9h16v9H4zM7 14h10v7H7z',
+  ventes: 'M4 19V9M10 19V5M16 19v-7M2 19h20',
   corbeille: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
 };
 

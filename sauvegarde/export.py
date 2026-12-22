@@ -8,6 +8,7 @@ KEY = os.environ["SUPABASE_SERVICE_KEY"]
 TABLES = [
     "profiles", "parcelles", "interventions", "pannes", "besoins",
     "machines", "entretiens", "modeles_entretien", "rappels", "stock_atelier", "cuves", "mouvements_cuve",
+    "ventes", "ventes_a_vendre", "ventes_cultures",
 ]
 PAGE = 1000
 

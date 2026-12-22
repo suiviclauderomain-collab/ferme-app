@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../supabase';
 import { useData } from '../data';
+import { useAuth } from '../auth';
 import { dateDuJour, ha, parcelles as nbParcelles } from '../format';
 import Icone from '../components/Icones';
 import MenuUtilisateur from '../components/MenuUtilisateur';
@@ -14,6 +15,7 @@ export default function Accueil() {
       .map((x) => ({ cle: x.id, titre: x.titre, detail: x.lieu || (x.genre === 'panne' ? 'Panne' : 'Observation'), vers: '/pannes' })),
     ...alertesEntretien,
   ];
+  const { estRomain } = useAuth();
   const [menu, setMenu] = useState(false);
   const [nbBesoins, setNbBesoins] = useState(null);
   useEffect(() => {
@@ -147,6 +149,18 @@ export default function Accueil() {
           </span>
         </span>
       </Link>
+
+      {estRomain && (
+        <Link to="/ventes" className="tuile ligne">
+          <span className="tuile-icone sable">
+            <Icone nom="ventes" />
+          </span>
+          <span className="tuile-texte">
+            <span className="tuile-titre petit">Ventes</span>
+            <span className="tuile-sous">Vendu, livré, reste à vendre · Romain seulement</span>
+          </span>
+        </Link>
+      )}
 
       <Link to="/recap" className="tuile ligne">
         <span className="tuile-icone vert-clair">
